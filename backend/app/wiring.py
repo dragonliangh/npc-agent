@@ -17,8 +17,8 @@ from .core.persona import load_character
 from .core.rag import Retriever
 from .core.state import WorldStateStore
 from .infra.db import ChromaChunkStore, connect
-from .infra.embedder import SiliconFlowEmbedder
-from .infra.llm_client import DeepSeekClient
+from .infra.embedder import EmbeddingClient
+from .infra.llm_client import ChatClient
 
 
 @dataclass
@@ -27,8 +27,8 @@ class Runtime:
     conn: sqlite3.Connection
     states: WorldStateStore
     memory: Memory
-    llm: DeepSeekClient
-    embedder: SiliconFlowEmbedder
+    llm: ChatClient
+    embedder: EmbeddingClient
     store: ChromaChunkStore
     retriever: CachedRetriever
     engine: DialogueEngine
@@ -37,6 +37,26 @@ class Runtime:
         self.llm.close()
         self.embedder.close()
         self.conn.close()
+
+
+def build_llm(settings: Settings) -> ChatClient:
+    return ChatClient(
+        api_key=settings.llm_api_key,
+        provider=settings.chat_provider,
+        base_url=settings.llm_base_url,
+        model=settings.llm_model,
+        json_mode=settings.llm_json_mode,
+        timeout_s=settings.llm_timeout_s,
+    )
+
+
+def build_embedder(settings: Settings) -> EmbeddingClient:
+    return EmbeddingClient(
+        api_key=settings.embed_api_key,
+        provider=settings.embed_provider,
+        base_url=settings.embed_base_url,
+        model=settings.embed_model,
+    )
 
 
 def load_threshold(settings: Settings) -> float | None:
@@ -75,17 +95,8 @@ def build_runtime(settings: Settings | None = None, *, with_llm: bool = True) ->
         hostile_threshold=settings.hostile_threshold,
     )
 
-    llm = DeepSeekClient(
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
-        model=settings.llm_model,
-        timeout_s=settings.llm_timeout_s,
-    )
-    embedder = SiliconFlowEmbedder(
-        api_key=settings.embed_api_key,
-        base_url=settings.embed_base_url,
-        model=settings.embed_model,
-    )
+    llm = build_llm(settings)
+    embedder = build_embedder(settings)
 
     memory = Memory(
         conn,

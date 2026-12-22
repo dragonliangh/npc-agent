@@ -21,7 +21,7 @@ sys.path.insert(0, str(BACKEND))
 from app.config import Settings  # noqa: E402
 from app.core.rag import Retriever  # noqa: E402
 from app.infra.db import ChromaChunkStore  # noqa: E402
-from app.infra.embedder import SiliconFlowEmbedder  # noqa: E402
+from app.wiring import build_embedder  # noqa: E402
 
 
 def top1_scores(retriever: Retriever, questions: list[dict], npc_id: str) -> list[float | None]:
@@ -35,7 +35,7 @@ def top1_scores(retriever: Retriever, questions: list[dict], npc_id: str) -> lis
 def main() -> int:
     settings = Settings.load()
     if not settings.embed_api_key:
-        raise SystemExit("缺少 SILICONFLOW_API_KEY")
+        raise SystemExit(f"缺少向量模型 Key（provider={settings.embed_provider}）")
 
     tests = json.loads(
         (BACKEND / "data" / "tests" / "questions.json").read_text(encoding="utf-8")
@@ -43,11 +43,7 @@ def main() -> int:
     positives = [q for q in tests if q["dimension"] == "recall"]
     negatives = [q for q in tests if q["dimension"] == "boundary"]
 
-    embedder = SiliconFlowEmbedder(
-        api_key=settings.embed_api_key,
-        base_url=settings.embed_base_url,
-        model=settings.embed_model,
-    )
+    embedder = build_embedder(settings)
     store = ChromaChunkStore(settings.chroma_dir)
     if store.count() == 0:
         raise SystemExit("向量库为空，请先运行 scripts/ingest.py")

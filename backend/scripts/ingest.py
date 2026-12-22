@@ -18,7 +18,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.config import Settings  # noqa: E402
 from app.infra.db import ChromaChunkStore  # noqa: E402
-from app.infra.embedder import SiliconFlowEmbedder  # noqa: E402
+from app.wiring import build_embedder  # noqa: E402
 
 REQUIRED = {"chunk_id", "category", "title", "text", "npc_scope"}
 CATEGORIES = {"geography", "faction", "relation", "event", "item"}
@@ -116,13 +116,12 @@ def main() -> int:
         return 0
 
     if not settings.embed_api_key:
-        raise SystemExit("缺少 SILICONFLOW_API_KEY，无法生成 embedding")
+        raise SystemExit(
+            f"缺少向量模型 Key（provider={settings.embed_provider}）："
+            "检查 .env 里的 SILICONFLOW_API_KEY 或 ZHIPU_API_KEY"
+        )
 
-    embedder = SiliconFlowEmbedder(
-        api_key=settings.embed_api_key,
-        base_url=settings.embed_base_url,
-        model=settings.embed_model,
-    )
+    embedder = build_embedder(settings)
     vectors = embedder.embed([c["text"] for c in kept])
     kept, vectors, dup_report = dedupe(kept, vectors)
     for line in dup_report:

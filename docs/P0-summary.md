@@ -16,8 +16,8 @@
 | 运行形态 | HTTP 服务 + CLI + Unity 灰盒；Unity 非流式、不持状态 |
 | 状态权威 | 后端 SQLite 唯一真相源（affection_total / quest_state / inventory） |
 | 输出协议 | 一次性 JSON + 客户端打字机；真流式归 P2；指标用"端到端 P50" |
-| 模型 | 主选 DeepSeek-V3（`deepseek-chat`，temp=0，json mode），**禁 R1**；Plan B 为 Qwen2.5-14B |
-| 检索 | bge-m3 云端 API + Chroma 纯 CPU，Top-3；阈值由 `scripts/calibrate_threshold.py` 标定 |
+| 模型 | 对话 provider 可切：`deepseek`（默认，JSON mode）/ `zhipu`（GLM，无 json mode 靠 prompt）；**禁 R1**；两条链可用同一把 GLM Key |
+| 检索 | 向量 provider 可切：bge-m3（硅基流动）/ embedding-3（智谱）+ Chroma 纯 CPU，Top-3；阈值由 `scripts/calibrate_threshold.py` 标定 |
 | 拒答 | 三层：词表规则 → 检索阈值 → 输出后校验 |
 | 记忆 | 滑动窗口（6 轮）+ 摘要（≤100 字） |
 | 缓存 | 检索结果缓存 + 摘要落库 + 连接复用；语义缓存归 P2 |

@@ -30,9 +30,10 @@ cd backend
 python -m pip install -r requirements.txt
 copy .env.example .env          # 填入 DEEPSEEK_API_KEY 与 SILICONFLOW_API_KEY
 
-python -m pytest -q             # 34 条离线测试，不需要 Key
+python -m pytest -q             # 41 条离线测试，不需要 Key
+python scripts/check_provider.py        # 自检：Key / 模型名 / JSON 稳定性 / 向量维度
 python cli.py health            # 看配置与索引状态
-python scripts/ingest.py        # 知识块入库（需 SILICONFLOW_API_KEY）
+python scripts/ingest.py        # 知识块入库（需向量 Key）
 python scripts/calibrate_threshold.py   # 标定拒答阈值 → data/calibration.json
 python scripts/eval_rag.py      # Top-3 召回
 python scripts/eval_all.py      # 端到端评测 → reports/eval_report.json
@@ -42,6 +43,23 @@ python cli.py chat              # 或直接用 CLI 聊
 ```
 
 Unity：见 `unity/NpcAgent/README.md`（Plane + Cube + Capsule，两天能跑通）。
+
+### 2.1 用智谱 GLM（一把 Key 跑全套）
+
+`.env` 改成：
+
+```ini
+CHAT_PROVIDER=zhipu
+EMBED_PROVIDER=zhipu
+ZHIPU_API_KEY=<你的 Key>
+ZHIPU_MODEL=glm-4.7        # glm-4 / glm-4-0520 已不在当前模型清单
+```
+
+三个必须知道的差异（代码里已经处理，但你得知道为什么）：
+
+1. **GLM-4 系列不支持 `response_format=json_object`**（智谱文档：仅 GLM-5.3 及以上支持）。所以 provider 预设里关掉了 JSON mode，靠 prompt + `protocol.py` 的容错解析（剥 ```json 围栏、截取花括号）兜；若服务端仍报 400，客户端会自动去掉该字段重试一次。
+2. **JSON 失败率要实测**。没有 json mode 的模型，失败率可能超过 5% 的验收线——这正是 `eval_all.py` 里 `json_failure_rate` 的用途；超了就换 `glm-4.7` 或回到 DeepSeek。
+3. **换 embedding provider 必须重新 `ingest.py`**：bge-m3 与 embedding-3 维度不同，旧索引作废。先 `rm -r data/chroma` 或 `ingest.py --reset`。
 
 ## 3. 目录
 
@@ -54,8 +72,8 @@ backend/
     wiring.py   装配（cli / HTTP / 脚本共用）
     main.py     FastAPI 入口
   data/         characters / chunks(43 条) / tests(23 条) / calibration.json
-  scripts/      ingest / calibrate_threshold / eval_rag / eval_all
-  tests/        34 条离线测试
+  scripts/      ingest / calibrate_threshold / eval_rag / eval_all / check_provider
+  tests/        41 条离线测试
 unity/NpcAgent/Assets/Scripts/   5 个 C# 脚本 + 搭建说明
 docs/           P0-summary / contract / design / gameplay
 ```

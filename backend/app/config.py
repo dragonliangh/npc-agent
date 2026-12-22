@@ -27,13 +27,16 @@ class Settings:
     chroma_dir: Path = BACKEND_DIR / "data" / "chroma"
     calibration_path: Path = BACKEND_DIR / "data" / "calibration.json"
 
-    # --- 对话模型（主选 DeepSeek-V3 / deepseek-chat；禁 R1）---
+    # --- 对话模型（provider: deepseek / zhipu）---
+    chat_provider: str = "deepseek"
     llm_api_key: str = ""
     llm_base_url: str = "https://api.deepseek.com"
     llm_model: str = "deepseek-chat"
+    llm_json_mode: bool | None = None  # None=按 provider 预设；True/False=强制
     llm_timeout_s: float = 60.0
 
-    # --- 向量模型（bge-m3 云端 API，纯 CPU 侧无算力负担）---
+    # --- 向量模型（provider: siliconflow / zhipu）---
+    embed_provider: str = "siliconflow"
     embed_api_key: str = ""
     embed_base_url: str = "https://api.siliconflow.cn/v1"
     embed_model: str = "BAAI/bge-m3"
@@ -67,12 +70,32 @@ class Settings:
     @classmethod
     def load(cls) -> "Settings":
         s = cls()
-        s.llm_api_key = _env("DEEPSEEK_API_KEY")
-        s.llm_base_url = _env("DEEPSEEK_BASE_URL", s.llm_base_url)
-        s.llm_model = _env("DEEPSEEK_MODEL", s.llm_model)
-        s.embed_api_key = _env("SILICONFLOW_API_KEY")
-        s.embed_base_url = _env("SILICONFLOW_BASE_URL", s.embed_base_url)
-        s.embed_model = _env("EMBEDDING_MODEL", s.embed_model)
+
+        # 对话 provider：deepseek（默认）/ zhipu（GLM）
+        s.chat_provider = _env("CHAT_PROVIDER", "deepseek").lower()
+        if s.chat_provider == "zhipu":
+            s.llm_api_key = _env("ZHIPU_API_KEY")
+            s.llm_base_url = _env("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
+            s.llm_model = _env("ZHIPU_MODEL", "glm-4.7")
+        else:
+            s.llm_api_key = _env("DEEPSEEK_API_KEY")
+            s.llm_base_url = _env("DEEPSEEK_BASE_URL", s.llm_base_url)
+            s.llm_model = _env("DEEPSEEK_MODEL", s.llm_model)
+
+        json_mode = _env("NPC_JSON_MODE", "auto").lower()
+        s.llm_json_mode = None if json_mode == "auto" else json_mode in ("1", "on", "true")
+
+        # 向量 provider：siliconflow（bge-m3）/ zhipu（embedding-3）
+        s.embed_provider = _env("EMBED_PROVIDER", "siliconflow").lower()
+        if s.embed_provider == "zhipu":
+            s.embed_api_key = _env("ZHIPU_API_KEY")
+            s.embed_base_url = _env("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
+            s.embed_model = _env("EMBEDDING_MODEL", "embedding-3")
+        else:
+            s.embed_api_key = _env("SILICONFLOW_API_KEY")
+            s.embed_base_url = _env("SILICONFLOW_BASE_URL", s.embed_base_url)
+            s.embed_model = _env("EMBEDDING_MODEL", s.embed_model)
+
         s.top_k = int(_env("NPC_TOP_K", str(s.top_k)))
         if os.getenv("NPC_DATA_DIR"):
             s.data_dir = Path(os.environ["NPC_DATA_DIR"])

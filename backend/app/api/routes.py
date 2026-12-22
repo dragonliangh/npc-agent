@@ -37,7 +37,12 @@ def health(request: Request) -> dict:
     return {
         "status": "ok",
         "llm": "ready" if runtime.llm.available else "missing_key",
+        "chat_provider": runtime.llm.provider,
+        "chat_model": runtime.llm.model,
+        "json_mode": runtime.llm.json_mode,
         "embedding": "ready" if runtime.embedder.available else "missing_key",
+        "embed_provider": runtime.embedder.provider,
+        "embed_model": runtime.embedder.model,
         "chunks": runtime.store.count(),
         "threshold": runtime.retriever.retriever.threshold,
         "top_k": runtime.retriever.retriever.top_k,
