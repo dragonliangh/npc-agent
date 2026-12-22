@@ -18,7 +18,12 @@ def cmd_health(_: argparse.Namespace) -> int:
         json.dumps(
             {
                 "llm": "ready" if rt.llm.available else "missing_key",
+                "chat_provider": rt.settings.chat_provider,
+                "chat_model": rt.settings.llm_model,
+                "json_mode": rt.llm.json_mode,
                 "embedding": "ready" if rt.embedder.available else "missing_key",
+                "embed_provider": rt.settings.embed_provider,
+                "embed_model": rt.settings.embed_model,
                 "chunks": rt.store.count(),
                 "threshold": rt.retriever.retriever.threshold,
             },

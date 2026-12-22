@@ -9,7 +9,7 @@ from typing import Protocol
 
 
 class Embedder(Protocol):
-    def embed(self, texts: list[str]) -> list[list[float]]: ...
+    def embed(self, texts: list[str], *, kind: str = "passage") -> list[list[float]]: ...
 
 
 class ChunkStore(Protocol):
@@ -63,7 +63,7 @@ class Retriever:
         self.threshold = threshold
 
     def retrieve(self, query: str, npc_id: str) -> Retrieval:
-        vector = self.embedder.embed([query])[0]
+        vector = self.embedder.embed([query], kind="query")[0]
         hits = self.store.query(vector, n_results=self.top_k, npc_scope=npc_id)
         hits.sort(key=lambda h: h.score, reverse=True)
         return Retrieval(query=query, hits=hits[: self.top_k], threshold=self.threshold)

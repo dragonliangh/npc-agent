@@ -10,7 +10,10 @@ from app.infra.llm_client import PRESETS, ChatClient, LLMError
 def test_presets():
     assert PRESETS["deepseek"].supports_json_mode is True
     assert PRESETS["zhipu"].supports_json_mode is False  # GLM-4 系列不支持 response_format
+    assert PRESETS["nvidia"].supports_json_mode is True  # NIM 接受 json_object（但不保证 schema）
+    assert PRESETS["nvidia"].base_url == "https://integrate.api.nvidia.com/v1"
     assert EMBED_PRESETS["zhipu"].send_encoding_format is False
+    assert EMBED_PRESETS["nvidia"].input_type_required is True
 
 
 def test_zhipu_client_defaults():
@@ -91,3 +94,54 @@ def test_embed_batch_payload_zhipu_has_no_encoding_format():
     assert captured["_url"].endswith("/embeddings")
     # L2 归一化
     assert vectors[0] == pytest.approx([0.6, 0.8])
+
+
+def test_nvidia_client_defaults():
+    client = ChatClient(api_key="k", provider="nvidia")
+    assert client.base_url == "https://integrate.api.nvidia.com/v1"
+    assert client.model == "deepseek-ai/deepseek-v3.1"
+    assert client.json_mode is True
+
+
+def test_nvidia_embed_sends_input_type_by_kind():
+    embedder = EmbeddingClient(api_key="k", provider="nvidia")
+    seen: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"data": [{"index": 0, "embedding": [1.0, 0.0]}]}
+
+    class FakeHttp:
+        @staticmethod
+        def post(url, json):
+            seen.append(dict(json))
+            return FakeResp()
+
+    embedder._client = FakeHttp()
+    embedder.embed(["建索引的正文"])                      # 默认 passage
+    embedder.embed(["玩家的问题"], kind="query")          # 检索用 query
+    assert seen[0]["input_type"] == "passage"
+    assert seen[1]["input_type"] == "query"
+    assert seen[0]["truncate"] == "END"
+    assert seen[0]["encoding_format"] == "float"
+
+
+def test_retriever_asks_embedder_for_query_vector():
+    from app.core.rag import Retriever
+
+    kinds: list[str] = []
+
+    class FakeEmbedder:
+        def embed(self, texts, *, kind="passage"):
+            kinds.append(kind)
+            return [[1.0, 0.0] for _ in texts]
+
+    class FakeStore:
+        def query(self, embedding, *, n_results, npc_scope):
+            return []
+
+    Retriever(FakeStore(), FakeEmbedder()).retrieve("水帘洞在哪", "sunwukong")
+    assert kinds == ["query"]

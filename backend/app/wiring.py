@@ -71,7 +71,7 @@ def load_threshold(settings: Settings) -> float | None:
         return None
 
 
-def _make_summarizer(llm: DeepSeekClient, max_chars: int):
+def _make_summarizer(llm: ChatClient, max_chars: int):
     def summarize(previous: str, transcript: str) -> str:
         prompt = (
             "你在做对话记忆压缩。把下面的对话压成一段不超过"

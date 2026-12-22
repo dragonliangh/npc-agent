@@ -71,12 +71,16 @@ class Settings:
     def load(cls) -> "Settings":
         s = cls()
 
-        # 对话 provider：deepseek（默认）/ zhipu（GLM）
+        # 对话 provider：deepseek（默认）/ zhipu（GLM）/ nvidia（NIM）
         s.chat_provider = _env("CHAT_PROVIDER", "deepseek").lower()
         if s.chat_provider == "zhipu":
             s.llm_api_key = _env("ZHIPU_API_KEY")
             s.llm_base_url = _env("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
             s.llm_model = _env("ZHIPU_MODEL", "glm-4.7")
+        elif s.chat_provider == "nvidia":
+            s.llm_api_key = _env("NVIDIA_API_KEY")
+            s.llm_base_url = _env("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
+            s.llm_model = _env("NVIDIA_MODEL", "deepseek-ai/deepseek-v3.1")
         else:
             s.llm_api_key = _env("DEEPSEEK_API_KEY")
             s.llm_base_url = _env("DEEPSEEK_BASE_URL", s.llm_base_url)
@@ -85,12 +89,16 @@ class Settings:
         json_mode = _env("NPC_JSON_MODE", "auto").lower()
         s.llm_json_mode = None if json_mode == "auto" else json_mode in ("1", "on", "true")
 
-        # 向量 provider：siliconflow（bge-m3）/ zhipu（embedding-3）
+        # 向量 provider：siliconflow（bge-m3）/ zhipu（embedding-3）/ nvidia（nv-embedqa）
         s.embed_provider = _env("EMBED_PROVIDER", "siliconflow").lower()
         if s.embed_provider == "zhipu":
             s.embed_api_key = _env("ZHIPU_API_KEY")
             s.embed_base_url = _env("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
             s.embed_model = _env("EMBEDDING_MODEL", "embedding-3")
+        elif s.embed_provider == "nvidia":
+            s.embed_api_key = _env("NVIDIA_API_KEY")
+            s.embed_base_url = _env("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
+            s.embed_model = _env("EMBEDDING_MODEL", "nvidia/llama-3.2-nv-embedqa-1b-v2")
         else:
             s.embed_api_key = _env("SILICONFLOW_API_KEY")
             s.embed_base_url = _env("SILICONFLOW_BASE_URL", s.embed_base_url)

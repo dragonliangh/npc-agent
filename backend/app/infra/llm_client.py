@@ -43,6 +43,14 @@ PRESETS: dict[str, ProviderPreset] = {
         default_model="glm-4.7",
         supports_json_mode=False,
     ),
+    "nvidia": ProviderPreset(
+        name="nvidia",
+        base_url="https://integrate.api.nvidia.com/v1",
+        default_model="deepseek-ai/deepseek-v3.1",
+        # NIM 支持 response_format=json_object，但官方自己说它只保证"任意合法 JSON（可为空）"，
+        # 不保证 schema；仍开启，因为配合 protocol 的容错 + 空内容重试更稳。
+        supports_json_mode=True,
+    ),
 }
 
 

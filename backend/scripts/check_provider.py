@@ -46,7 +46,7 @@ def main() -> int:
     if not llm.available:
         print(f"\n[FAIL] 缺少对话 Key（provider={s.chat_provider}），检查 .env")
         return 2
-    print(f"json_mode = {llm.json_mode}（GLM-4 系列应为 False：它不支持 response_format）")
+    print(f"json_mode = {llm.json_mode}（GLM-4 系列 / 部分 NIM 模型应为 False：不支持 response_format）")
 
     started = time.perf_counter()
     try:
@@ -54,14 +54,17 @@ def main() -> int:
     except LLMError as exc:
         elapsed = int((time.perf_counter() - started) * 1000)
         print(f"\n[FAIL] 对话调用失败（{elapsed}ms）：{exc}")
-        if "401" in str(exc):
-            print("提示：Key 无效或未开通该模型")
+        if "401" in str(exc) or "403" in str(exc):
+            print("提示：Key 无效、未开通该模型，或（NVIDIA）未在模型页点过 Get API Key")
         if "404" in str(exc) or "400" in str(exc):
-            print("提示：模型名可能已下线。当前可用清单见 https://docs.bigmodel.cn/cn/guide/start/model-overview")
+            print("提示：模型名可能已下线。智谱清单见 https://docs.bigmodel.cn/cn/guide/start/model-overview")
+            print("      NVIDIA 清单见 https://build.nvidia.com/models")
         return 1
 
     elapsed = int((time.perf_counter() - started) * 1000)
     print(f"\n[OK] 对话返回（{elapsed}ms）：{raw[:160]}")
+    if elapsed > 3000:
+        print("[WARN] 单次延迟已超 P50<3s 预算，端到端跑之前先确认是不是免费额度限流")
 
     try:
         reply = parse(raw, affection_total=0)
@@ -75,7 +78,7 @@ def main() -> int:
 
     started = time.perf_counter()
     try:
-        vectors = embedder.embed(["花果山水帘洞在何处"])
+        vectors = embedder.embed(["花果山水帘洞在何处"], kind="query")
     except Exception as exc:  # noqa: BLE001
         print(f"\n[FAIL] embedding 调用失败：{exc}")
         return 1

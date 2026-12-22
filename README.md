@@ -30,7 +30,7 @@ cd backend
 python -m pip install -r requirements.txt
 copy .env.example .env          # 填入 DEEPSEEK_API_KEY 与 SILICONFLOW_API_KEY
 
-python -m pytest -q             # 41 条离线测试，不需要 Key
+python -m pytest -q             # 44 条离线测试，不需要 Key
 python scripts/check_provider.py        # 自检：Key / 模型名 / JSON 稳定性 / 向量维度
 python cli.py health            # 看配置与索引状态
 python scripts/ingest.py        # 知识块入库（需向量 Key）
@@ -61,19 +61,50 @@ ZHIPU_MODEL=glm-4.7        # glm-4 / glm-4-0520 已不在当前模型清单
 2. **JSON 失败率要实测**。没有 json mode 的模型，失败率可能超过 5% 的验收线——这正是 `eval_all.py` 里 `json_failure_rate` 的用途；超了就换 `glm-4.7` 或回到 DeepSeek。
 3. **换 embedding provider 必须重新 `ingest.py`**：bge-m3 与 embedding-3 维度不同，旧索引作废。先 `rm -r data/chroma` 或 `ingest.py --reset`。
 
+### 2.2 用 NVIDIA NIM（build.nvidia.com 的 `nvapi-` Key）
+
+**结论：可以，但建议只换对话层，别换向量层。**
+
+`.env` 改成：
+
+```ini
+CHAT_PROVIDER=nvidia
+EMBED_PROVIDER=zhipu          # 或 siliconflow，保持原样
+NVIDIA_API_KEY=nvapi-xxxx
+NVIDIA_MODEL=deepseek-ai/deepseek-v3.1
+```
+
+为什么是这个组合：
+
+1. **对话层能直接接**：NIM 暴露 OpenAI 兼容的 `/v1/chat/completions`（`https://integrate.api.nvidia.com/v1`），`ChatClient` 只是换 base_url + 模型名，代码架构不用动。中文表现可选的模型：`deepseek-ai/deepseek-v3.1`、`qwen/qwen3-32b`、`moonshotai/kimi-k2`。
+2. **JSON 约束是"弱保证"**：NIM 接受 `response_format={"type":"json_object"}`，但官方明确说它只保证"任意合法 JSON，可以是空 JSON"，推荐用 `nvext.guided_json` 传 JSON Schema。本项目用的是 prompt 约束 + `protocol.py` 容错 + 空内容重试 + 失败重试，够用；想更硬可以把 schema 塞进 `guided_json`（属于优化项，不是必需）。
+3. **向量层不建议用 NVIDIA**：`nvidia/llama-3.2-nv-embedqa-*` 是英文 QA 语料训的，中文知识库召回会明显掉点；而且它强制 `input_type=passage|query`（官方警告：用错会大幅掉召回、索引与查询必须分开）。代码里已经实现了这个区分（`EmbeddingClient.embed(..., kind=...)`，检索走 `query`、入库走 `passage`），但**中文场景仍然推荐 bge-m3 或 embedding-3**。
+4. **免费额度有限流**：build.nvidia.com 的免费 credits 有 RPM 上限，端到端 23 条 + OOC 10 轮跑之前，先 `python scripts/check_provider.py` 看单次延迟；超 3s 就别指望 P50 达标。
+
+要全 NVIDIA（对话 + 向量）：
+
+```ini
+CHAT_PROVIDER=nvidia
+EMBED_PROVIDER=nvidia
+NVIDIA_API_KEY=nvapi-xxxx
+EMBEDDING_MODEL=nvidia/llama-3.2-nv-embedqa-1b-v2
+```
+
+然后必须 `python scripts/ingest.py --reset` 重建索引（维度变了），再 `calibrate_threshold.py` 重新标定阈值 —— 换了 embedding，旧阈值不再成立。
+
 ## 3. 目录
 
 ```
 backend/
   app/
     core/       dialogue / persona / rag / memory / protocol / cache / guard / state
-    infra/      llm_client（DeepSeek）/ embedder（bge-m3）/ db（SQLite + Chroma）
+    infra/      llm_client（DeepSeek/GLM/NIM）/ embedder（bge-m3/embedding-3/nv-embedqa）/ db（SQLite + Chroma）
     api/        routes.py（只做校验与状态码）
     wiring.py   装配（cli / HTTP / 脚本共用）
     main.py     FastAPI 入口
   data/         characters / chunks(43 条) / tests(23 条) / calibration.json
   scripts/      ingest / calibrate_threshold / eval_rag / eval_all / check_provider
-  tests/        41 条离线测试
+  tests/        44 条离线测试
 unity/NpcAgent/Assets/Scripts/   5 个 C# 脚本 + 搭建说明
 docs/           P0-summary / contract / design / gameplay
 ```

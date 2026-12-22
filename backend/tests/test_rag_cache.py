@@ -8,7 +8,7 @@ class FakeEmbedder:
     def __init__(self):
         self.calls = 0
 
-    def embed(self, texts):
+    def embed(self, texts, *, kind="passage"):
         self.calls += 1
         return [[1.0, 0.0] for _ in texts]
 

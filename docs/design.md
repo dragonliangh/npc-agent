@@ -29,9 +29,10 @@
 
 ## 三、四处取舍（D-01 ~ D-05）
 
-### D-01 检索：纯向量（bge-m3 / embedding-3 二选一）
+### D-01 检索：纯向量（bge-m3 / embedding-3 二选一，nv-embedqa 仅备选）
 - 原因：卖点是语义召回；embedding 走云端 API，本机零算力；阈值可标定
 - provider：`siliconflow`（bge-m3，默认）/ `zhipu`（embedding-3，2048 维）——同一把 GLM Key 可跑全套
+- 备选 `nvidia`（`nvidia/llama-3.2-nv-embedqa-1b-v2`）：接口兼容但**强制 `input_type=passage|query`**（索引/查询必须分开，用错大幅掉召回），且是英文语料模型，中文召回不占优 → 代码支持，但不作为中文知识库推荐
 - 放弃：BM25 混合检索（字面命中更准，但要维护两路分数融合）→ P2
 - 代价：换 embedding provider 必须重新 ingest（维度不同）；生僻专名可能弱于关键词，若测试集暴露再走混合
 

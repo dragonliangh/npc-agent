@@ -90,7 +90,13 @@ system prompt 只含身份/性情/口吻/输出格式 + 当前好感 + 玩法开
 - `glm-4` / `glm-4-0520` 已不在智谱当前模型清单，建议 `glm-4.7` / `glm-4.5-air`
 - temperature 两家均支持 0，保持不变
 
-双失败顺序：调 prompt → 换模型（Qwen / GLM 更高档）→ 降标并通知用户 → 如实写不达标（不许静默降标）。
+第三备选 `nvidia`（NVIDIA NIM / build.nvidia.com，`nvapi-` Key）：
+- OpenAI 兼容端点 `https://integrate.api.nvidia.com/v1`，接口层无需改动
+- 接受 `response_format={"type":"json_object"}`，但官方声明它只保证"任意合法 JSON（可为空）"，硬约束需 `nvext.guided_json` 传 schema → 本项目按"弱保证"处理：保留 JSON mode，靠 prompt + 容错 + 空内容重试兜底
+- embedding（`nvidia/*-nv-embedqa-*`）强制 `input_type=passage|query`，索引与查询必须分开传；且为英文语料模型，中文召回不作为推荐
+- 免费额度有 RPM 上限，P50<3s 需实测确认
+
+双失败顺序：调 prompt → 换模型（Qwen / GLM 更高档 / NIM 上的 DeepSeek-V3.1）→ 降标并通知用户 → 如实写不达标（不许静默降标）。
 - 判定：`.env` provider/model + `scripts/check_provider.py` 自检 + 评测报告里的 `json_failure_rate`
 
 ## C-13 异常场景表
@@ -125,3 +131,4 @@ system prompt 只含身份/性情/口吻/输出格式 + 当前好感 + 玩法开
 | --- | --- | --- |
 | 2026-12-22 | 初始化契约层 | 建立 C-01 ~ C-15 |
 | 2026-12-22 | 对话/向量 provider 可切 GLM（用户只有智谱 Key） | C-12 补 provider 与 GLM 差异；C-01~C-11 不变 |
+| 2026-12-22 | 对话/向量 provider 可切 NVIDIA NIM（`nvapi-` Key） | C-12 补 NIM 的 JSON 弱保证与 `input_type` 要求；推荐"NIM 对话 + bge-m3/embedding-3 向量"；C-01~C-11 不变 |
