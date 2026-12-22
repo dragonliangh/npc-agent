@@ -1,0 +1,79 @@
+"""路由。异常语义见 docs/contract.md C-13（异常场景表）。"""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+
+router = APIRouter()
+
+MAX_MESSAGE_CHARS = 500
+
+
+class ChatRequest(BaseModel):
+    session_id: str = Field(default="demo", min_length=1, max_length=64)
+    npc_id: str = Field(default="sunwukong", min_length=1, max_length=32)
+    message: str
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    emotion: str
+    action: str
+    affection_delta: int
+    affection_total: int
+    state: dict
+    refused: bool
+    refusal_layer: str | None
+    retrieval_max_score: float | None
+    retrieval_cached: bool
+    retrieval_degraded: bool
+    json_failed: bool
+    latency_ms: int
+
+
+@router.get("/health")
+def health(request: Request) -> dict:
+    runtime = request.app.state.runtime
+    return {
+        "status": "ok",
+        "llm": "ready" if runtime.llm.available else "missing_key",
+        "embedding": "ready" if runtime.embedder.available else "missing_key",
+        "chunks": runtime.store.count(),
+        "threshold": runtime.retriever.retriever.threshold,
+        "top_k": runtime.retriever.retriever.top_k,
+    }
+
+
+@router.post("/chat", response_model=ChatResponse)
+def chat(req: ChatRequest, request: Request) -> ChatResponse:
+    runtime = request.app.state.runtime
+
+    message = (req.message or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail={"error": "empty_message"})
+    if len(message) > MAX_MESSAGE_CHARS:
+        raise HTTPException(status_code=400, detail={"error": "message_too_long"})
+
+    if not runtime.llm.available:
+        # 依赖缺失是环境问题，不是角色问题：明确报错，不假装在对话
+        raise HTTPException(status_code=503, detail={"error": "llm_unavailable"})
+
+    result = runtime.engine.chat(req.session_id, req.npc_id, message)
+    return ChatResponse(**result.to_dict())
+
+
+@router.get("/state/{session_id}")
+def get_state(session_id: str, request: Request, npc_id: str = "sunwukong") -> dict:
+    runtime = request.app.state.runtime
+    return runtime.states.get_or_create(session_id, npc_id).to_dict()
+
+
+@router.post("/reset/{session_id}")
+def reset(session_id: str, request: Request, npc_id: str = "sunwukong") -> dict:
+    runtime = request.app.state.runtime
+    conn = runtime.conn
+    conn.execute("DELETE FROM sessions WHERE session_id=? AND npc_id=?", (session_id, npc_id))
+    conn.execute("DELETE FROM turns WHERE session_id=? AND npc_id=?", (session_id, npc_id))
+    conn.execute("DELETE FROM summaries WHERE session_id=? AND npc_id=?", (session_id, npc_id))
+    conn.commit()
+    return {"reset": True, "session_id": session_id}

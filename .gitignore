@@ -1,0 +1,50 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# --- 环境与密钥（绝不入库）---
+.env
+.env.*
+!.env.example
+
+# --- 运行期产物 ---
+backend/data/npc_agent.db
+backend/data/npc_agent.db-*
+backend/data/chroma/
+backend/reports/*.json
+!backend/reports/.gitkeep
+
+# --- Unity 生成物（工程本身走 README 手工搭）---
+unity/**/Library/
+unity/**/Temp/
+unity/**/Obj/
+unity/**/Build/
+unity/**/Builds/
+unity/**/Logs/
+unity/**/UserSettings/
+unity/**/*.csproj
+unity/**/*.sln
+
+# --- 个人材料：面试/简历/笔记一律不入库 ---
+interview/
+interviews/
+面试*
+简历*
+resume*
+resumes*
+cv/
+notes/private/
+*.pdf
+*.docx
+*.zip
+
+# --- 编辑器 / 系统 ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

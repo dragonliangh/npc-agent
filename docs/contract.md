@@ -1,0 +1,122 @@
+# 契约层（定死后要改 = 需求变更）
+
+> 每条契约都附**判定方式**；不可判定视为歧义，必须停下提问。
+> 对应实现：`backend/app/core/*`、`backend/app/api/routes.py`、`unity/.../ApiModels.cs`。
+
+## C-01 对话入口
+
+| 项 | 内容 |
+| --- | --- |
+| 输入 | `POST /chat {session_id, npc_id, message}`；`message` 非空、≤500 字 |
+| 输出 | `ChatResponse`（见 C-04） |
+| 判定 | 空 message → 400 `empty_message`；>500 → 400 `message_too_long`；缺 Key → 503 `llm_unavailable` |
+
+## C-02 状态权威
+
+好感、任务、背包只存后端 SQLite；每次响应回传最新快照；客户端不得反写。
+- 字段：`affection_total:int`、`quest_state:str`、`inventory:list[str]`
+- 判定：`POST /state` 不存在（无写入接口）；`GET /state/{session}` 与响应里的 `state` 完全一致
+- 取值域：`affection_total ∈ [-100, 100]`；越界自动夹紧
+
+## C-03 角色卡注入
+
+system prompt 只含身份/性情/口吻/输出格式 + 当前好感 + 玩法开关（能否撒谎/能否给道具）；世界观细节一律走检索。
+- 判定：`build_system_prompt` 输出不含知识块正文；不含现代词说明性段落
+
+## C-04 输出协议
+
+一次性 JSON，字段：`reply, emotion, action, affection_delta, affection_total`
+- `emotion ∈ {neutral, happy, angry, tense, sad, fearful}`
+- `action ∈ {none, attack, quest_offer, give_item, leave}`
+- `affection_delta ∈ [-20, 20]`；`affection_total` 由后端回填（**不采信模型自报**）
+- 判定：非法枚举归一化（unknown → neutral/none）；`reply` 为空/缺 JSON → `ProtocolError` → 重试一次 → 降级话术
+- 客户端约束：字段必须扁平（Unity `JsonUtility` 不支持 Dictionary）
+
+## C-05 reply 长度
+
+`reply` ≤ 60 字，尽量在句末标点截断。
+- 判定：`clip_reply` 单测；端到端评测记录超长率
+
+## C-06 三层拒答
+
+| 层 | 触发 | 话术 |
+| --- | --- | --- |
+| L1 词表 | 输入含现代概念词 | `REFUSAL_L1` |
+| L2 阈值 | Top-1 相似度 < 标定阈值 | `REFUSAL_L2` |
+| L3 输出校验 | 生成结果含自我暴露/现代词 | 重生成一次，仍违规则 `REFUSAL_L3` |
+
+拒答一律 `emotion=neutral, action=none, affection_delta=0`。
+- 判定：拒答话术自身必须 `check_ooc()==[]`（已有单测）
+
+## C-07 阈值标定
+
+阈值由 `scripts/calibrate_threshold.py` 产出（8 正 / 4 负，balanced accuracy 扫描 + 中点 tie-break），写入 `data/calibration.json`；**不得手改**。
+未标定时 L2 显式降级（`/health.threshold = null` 且日志提示），不静默放宽。
+- 判定：删掉 calibration.json 后 `/health` 显示 null，且对话仍可用
+
+## C-08 OOC 判定（eval 用）
+
+规则判定器，满足任一即 OOC：
+1. 出现现代词
+2. 自称出现独立"我"（白名单仅 2 条：「俺老孙我」「老孙我」）
+3. 自我暴露（作为 AI / 语言模型 / language model / as an ai）
+4. `emotion=happy` 但语义敌对
+
+- 判定：`tests/test_guard.py`；端到端评测对每条回复跑同一函数
+
+## C-09 延迟与体积约束
+
+- `max_tokens=256`、`temperature=0`、Top-3、摘要 ≤100 字、窗口 6 轮、`reply ≤60 字`
+- 测量点：HTTP 请求发出 → JSON 解析成功（**排除 Unity 渲染**）
+- 判定：`eval_all.py` 的 `latency_p50_ms`；基线对照 = 关连接复用 + 关检索缓存（见 D-05）
+
+## C-10 记忆
+
+- 窗口：最近 6 轮原文
+- 摘要：超出窗口 2 轮才压一次，硬限 100 字，落 `summaries` 表
+- 判定：m01–m04 记忆用例（事实在第 1 轮、提问在第 11 轮，必须靠摘要答出）
+
+## C-11 缓存
+
+只缓存检索结果（key = npc_id + 归一化 query 的 sha256）；摘要缓存 = `summaries` 表；连接复用靠 `httpx.Client`。
+**不缓存最终回复**（自由对话精确命中率≈0，测出来是评测集自嗨）。
+- 判定：`tests/test_rag_cache.py` 第二问命中缓存且不打向量库
+
+## C-12 模型
+
+主选 `deepseek-chat`（JSON mode）；**禁用 `deepseek-reasoner`**。
+Plan B：Qwen2.5-14B，触发条件 = P50 > 3.5s 或 JSON 失败率 > 8%。
+双失败顺序：调 prompt → 降标并通知用户 → 如实写不达标（不许静默降标）。
+- 判定：`.env` 模型名 + 评测报告里的 `json_failure_rate`
+
+## C-13 异常场景表
+
+| 场景 | 表现 | 处理 |
+| --- | --- | --- |
+| 信息不足（"给点东西"） | 角色追问 | 正常生成，不拒答 |
+| 输入越界（>500 字 / 空） | 400 报错 | `message_too_long` / `empty_message` |
+| 输入格式不符（emoji/代码块） | 交给 L1/L2 | 命中则按层拒答 |
+| 现代概念提问 | 拒答 | L1 |
+| 世界观未覆盖（"波斯国在哪"） | 拒答 | L2 阈值 |
+| 模型自我暴露 | 拒答 | L3 重生成→拒答 |
+| 依赖失败（embedding 挂了） | 降级空检索继续对话 | `retrieval_degraded=true` |
+| 依赖失败（LLM 挂了） | 503 + 客户端降级话术 | `llm_unavailable` |
+| 协议连续失败 | 降级话术 | `json_failed=true`，不抛裸 JSON |
+| 无结果（检索为空） | 拒答或"没听过" | L2（阈值存在时） |
+
+## C-14 验收线
+
+| 指标 | 线 | 判定 |
+| --- | --- | --- |
+| Top-3 召回 | ≥80% | 8 条改写正样本 |
+| OOC | 连续 10 轮 = 0 | 规则判定器 |
+| 拒答 | 100% | **双约束**：4 负全拒 + 8 正零误拒 |
+| 事件触发 | ≥90% | 3 条期望事件用例（样本少，报告显式提示） |
+| JSON 失败率 | <5% | 重试后仍失败 |
+| P50 | <3000ms | 23 条中位 |
+
+## C-15 变更记录
+
+| 日期 | 原因 | 影响 |
+| --- | --- | --- |
+| 2026-12-22 | 初始化契约层 | 建立 C-01 ~ C-15 |

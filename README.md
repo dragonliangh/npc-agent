@@ -1,0 +1,97 @@
+# NPC Agent — 会撒谎的游戏 NPC
+
+一个可自由对话的游戏 NPC 系统：**结构化输出（reply / emotion / action / affection）把不确定的 LLM 输出，翻译成游戏能消费的确定性事件**，再由 Unity 灰盒把事件变成可见后果——好感变化、线索抛出、变红追击。
+
+> 一句话卖点：**这是个会骗人的 NPC，玩家得靠观察他的表情判断真假。**
+
+与"纯 RAG 问答机器人"的分水岭不在检索，而在**输出驱动状态机**：对话结果会改变游戏世界。
+
+---
+
+## 1. 它长什么样
+
+```
+玩家 --WASD/E--> Unity 灰盒 --HTTP JSON--> FastAPI --+
+                                                     ├─ 记忆（滑动窗口 + 摘要）
+                          ← {reply, emotion,       ├─ RAG（bge-m3 + Chroma，Top-3）
+                             action, affection}    ├─ 角色卡（孙悟空 system prompt）
+                                                     ├─ 三层拒答（词表 / 阈值 / 输出校验）
+                                                     └─ 状态库（SQLite：好感/任务/背包）
+```
+
+- **后端是唯一状态真相源**：好感、任务、背包落 SQLite，每次响应回传快照；Unity 只渲染，不改数值。
+- **双壳**：CLI（评测/调试）+ Unity 灰盒（演示）；内核 `core/` 不依赖 FastAPI，两条链路共用同一套逻辑。
+- **MVP 非流式**：一次性 JSON + 客户端打字机；真流式（SSE）归 P2。
+
+## 2. 快速开始
+
+```bash
+cd backend
+python -m pip install -r requirements.txt
+copy .env.example .env          # 填入 DEEPSEEK_API_KEY 与 SILICONFLOW_API_KEY
+
+python -m pytest -q             # 34 条离线测试，不需要 Key
+python cli.py health            # 看配置与索引状态
+python scripts/ingest.py        # 知识块入库（需 SILICONFLOW_API_KEY）
+python scripts/calibrate_threshold.py   # 标定拒答阈值 → data/calibration.json
+python scripts/eval_rag.py      # Top-3 召回
+python scripts/eval_all.py      # 端到端评测 → reports/eval_report.json
+
+python -m uvicorn app.main:app --port 8000   # 起服务（Unity 连这个）
+python cli.py chat              # 或直接用 CLI 聊
+```
+
+Unity：见 `unity/NpcAgent/README.md`（Plane + Cube + Capsule，两天能跑通）。
+
+## 3. 目录
+
+```
+backend/
+  app/
+    core/       dialogue / persona / rag / memory / protocol / cache / guard / state
+    infra/      llm_client（DeepSeek）/ embedder（bge-m3）/ db（SQLite + Chroma）
+    api/        routes.py（只做校验与状态码）
+    wiring.py   装配（cli / HTTP / 脚本共用）
+    main.py     FastAPI 入口
+  data/         characters / chunks(43 条) / tests(23 条) / calibration.json
+  scripts/      ingest / calibrate_threshold / eval_rag / eval_all
+  tests/        34 条离线测试
+unity/NpcAgent/Assets/Scripts/   5 个 C# 脚本 + 搭建说明
+docs/           P0-summary / contract / design / gameplay
+```
+
+## 4. 验收线（当前状态：**待实测**）
+
+| 指标 | 验收线 | 判定方式 | 现状 |
+| --- | --- | --- | --- |
+| Top-3 召回 | ≥ 80% | 8 条口语改写正样本，命中任一前 3 即算 | 待跑 `eval_rag.py` |
+| OOC 率 | 连续 10 轮 = 0 | 规则判定器（现代词/自称/自我暴露/情绪矛盾） | 待跑 `eval_all.py --ooc-rounds 10` |
+| 拒答正确率 | 100% | **双约束**：4 条边界负样本全拒 + 8 条召回正样本零误拒 | 待跑 |
+| 事件触发 | ≥ 90% | 3 条标注期望事件的用例命中率（样本少，报告会提示） | 待跑 |
+| JSON 解析失败率 | < 5% | 重试一次后仍失败计数 | 待跑 |
+| 端到端延迟 | P50 < 3s | HTTP 请求发出 → JSON 解析成功，排除 Unity 渲染 | 待跑 |
+
+**不写"首 token"、不写"流式"**——MVP 没做，写了就是给自己挖坑。
+数字一律等 `eval_all.py` 跑出来再填，简历只写真值。
+
+## 5. 简历措辞（诚实版）
+
+> 独立设计并实现游戏 AI NPC 系统：以角色卡 + 世界观 RAG 分层抑制 OOC，构建「LLM 辅助生成 + 自动化校验 + 人工审核」的内容生产管线（43 条结构化知识块）；设计 reply/emotion/action/affection 结构化协议，把对话映射为好感度与游戏事件，驱动 Unity 状态机（低好感撒谎、敌视追击、信任给道具）；实现滑动窗口 + 摘要的长期记忆与三层拒答，20+ 条测试集上 Top-3 召回 __%、OOC __ 次、P50 __ms。
+
+禁止写：**"全自动生产"**、**"流式输出"**、**"首 token 从 X 降到 Y"**（MVP 期未实现）。
+
+## 6. 红线
+
+- 不改数据契约字段（`docs/contract.md` 定死后要改必须走变更记录）
+- 不引 LangChain（内核自己写，才说得清每一行）
+- 不把裸 JSON 抛给 Unity（协议失败走降级话术）
+- 不写"全自动"、不写"流式/首 token"
+- 不硬编码 Key（`.env` 已 gitignore）
+- 不为工程完备性牺牲玩法闭环
+
+## 7. 文档
+
+- `docs/P0-summary.md` — 项目意图与框架对齐（阶段门 P0 产物）
+- `docs/contract.md` — 契约条目、判定方式、异常场景表、验收线
+- `docs/design.md` — 模块划分、数据结构、四处取舍与被放弃的替代方案
+- `docs/gameplay.md` — 好感分段、任务链、撒谎机制、emotion 的玩法语义

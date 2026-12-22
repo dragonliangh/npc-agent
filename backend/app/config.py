@@ -1,0 +1,92 @@
+"""集中配置。只做“读环境变量 + 路径常量”，不掺业务逻辑。
+
+约定：core/ 里的模块不 import 本文件，配置由调用方（cli.py / main.py / scripts）
+注入，保证内核与传输层、部署方式解耦。
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_DIR / ".env")
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+
+@dataclass
+class Settings:
+    # --- 路径 ---
+    data_dir: Path = BACKEND_DIR / "data"
+    db_path: Path = BACKEND_DIR / "data" / "npc_agent.db"
+    chroma_dir: Path = BACKEND_DIR / "data" / "chroma"
+    calibration_path: Path = BACKEND_DIR / "data" / "calibration.json"
+
+    # --- 对话模型（主选 DeepSeek-V3 / deepseek-chat；禁 R1）---
+    llm_api_key: str = ""
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+    llm_timeout_s: float = 60.0
+
+    # --- 向量模型（bge-m3 云端 API，纯 CPU 侧无算力负担）---
+    embed_api_key: str = ""
+    embed_base_url: str = "https://api.siliconflow.cn/v1"
+    embed_model: str = "BAAI/bge-m3"
+
+    # --- 检索 ---
+    top_k: int = 3
+    # None 表示尚未标定：拒答第二层自动降级为“只按第三层输出校验”，
+    # 并在 /health 与日志里显式提示“阈值未标定”。见 docs/contract.md C-07。
+    similarity_threshold: float | None = None
+
+    # --- 记忆 ---
+    window_turns: int = 6          # 最近 6 轮原文进 prompt
+    summary_max_chars: int = 100   # 摘要硬上限，直接决定 prompt 长度
+    summary_trigger_overflow: int = 2  # 超出窗口 2 轮才压一次，避免每轮都调摘要
+
+    # --- 输出与延迟约束（P50 < 3s 的实现约束，见 contract C-09）---
+    reply_max_chars: int = 60
+    max_tokens: int = 256
+    temperature: float = 0.0
+
+    # --- 玩法参数（docs/gameplay.md）---
+    affection_min: int = -100
+    affection_max: int = 100
+    lie_threshold: int = 30      # 好感度 < 30 时允许撒谎/敷衍
+    hostile_threshold: int = -30  # 好感度 <= -30 触发 attack
+
+    # --- 角色 ---
+    default_npc_id: str = "sunwukong"
+    characters_dir: Path = BACKEND_DIR / "data" / "characters"
+
+    @classmethod
+    def load(cls) -> "Settings":
+        s = cls()
+        s.llm_api_key = _env("DEEPSEEK_API_KEY")
+        s.llm_base_url = _env("DEEPSEEK_BASE_URL", s.llm_base_url)
+        s.llm_model = _env("DEEPSEEK_MODEL", s.llm_model)
+        s.embed_api_key = _env("SILICONFLOW_API_KEY")
+        s.embed_base_url = _env("SILICONFLOW_BASE_URL", s.embed_base_url)
+        s.embed_model = _env("EMBEDDING_MODEL", s.embed_model)
+        s.top_k = int(_env("NPC_TOP_K", str(s.top_k)))
+        if os.getenv("NPC_DATA_DIR"):
+            s.data_dir = Path(os.environ["NPC_DATA_DIR"])
+            s.db_path = s.data_dir / "npc_agent.db"
+            s.chroma_dir = s.data_dir / "chroma"
+            s.calibration_path = s.data_dir / "calibration.json"
+        return s
+
+
+def settings_for_tests(tmp_dir: Path) -> Settings:
+    """测试/离线跑用：把落盘路径指向临时目录，避免污染真实数据。"""
+    return Settings(
+        data_dir=tmp_dir,
+        db_path=tmp_dir / "npc_agent.db",
+        chroma_dir=tmp_dir / "chroma",
+        calibration_path=tmp_dir / "calibration.json",
+    )
