@@ -85,7 +85,8 @@ system prompt 只含身份/性情/口吻/输出格式 + 当前好感 + 玩法开
 ## C-12 模型
 
 主选 `deepseek-chat`（JSON mode）；**禁用 `deepseek-reasoner`**。
-备选 `zhipu`（GLM 系列）：同一套 OpenAI 兼容客户端，provider 预设控制差异。
+备选一 `siliconflow`（硅基流动）：同一把 Key 可同时跑对话（`deepseek-ai/DeepSeek-V3`）与向量（bge-m3），是"单 Key 跑通"的最低成本路径。
+备选二 `zhipu`（GLM 系列）：同一套 OpenAI 兼容客户端，provider 预设控制差异。
 - GLM-4 系列**没有** `response_format=json_object`（官方：仅 GLM-5.3+ 支持）→ 预设关 JSON mode，靠 prompt + 容错解析；服务端若因该字段报 400，客户端自动摘掉并重试一次
 - `glm-4` / `glm-4-0520` 已不在智谱当前模型清单，建议 `glm-4.7` / `glm-4.5-air`
 - temperature 两家均支持 0，保持不变

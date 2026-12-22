@@ -12,6 +12,8 @@ def test_presets():
     assert PRESETS["zhipu"].supports_json_mode is False  # GLM-4 系列不支持 response_format
     assert PRESETS["nvidia"].supports_json_mode is True  # NIM 接受 json_object（但不保证 schema）
     assert PRESETS["nvidia"].base_url == "https://integrate.api.nvidia.com/v1"
+    assert PRESETS["siliconflow"].base_url == "https://api.siliconflow.cn/v1"
+    assert PRESETS["siliconflow"].default_model == "deepseek-ai/DeepSeek-V3"
     assert EMBED_PRESETS["zhipu"].send_encoding_format is False
     assert EMBED_PRESETS["nvidia"].input_type_required is True
 
@@ -94,6 +96,13 @@ def test_embed_batch_payload_zhipu_has_no_encoding_format():
     assert captured["_url"].endswith("/embeddings")
     # L2 归一化
     assert vectors[0] == pytest.approx([0.6, 0.8])
+
+
+def test_siliconflow_client_defaults():
+    client = ChatClient(api_key="k", provider="siliconflow")
+    assert client.base_url == "https://api.siliconflow.cn/v1"
+    assert client.model == "deepseek-ai/DeepSeek-V3"
+    assert client.json_mode is True
 
 
 def test_nvidia_client_defaults():

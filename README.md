@@ -28,9 +28,9 @@
 ```bash
 cd backend
 python -m pip install -r requirements.txt
-copy .env.example .env          # 填入 DEEPSEEK_API_KEY 与 SILICONFLOW_API_KEY
+copy .env.example .env          # 最少填一把 SILICONFLOW_API_KEY（见 2.0）
 
-python -m pytest -q             # 44 条离线测试，不需要 Key
+python -m pytest -q             # 45 条离线测试，不需要 Key
 python scripts/check_provider.py        # 自检：Key / 模型名 / JSON 稳定性 / 向量维度
 python cli.py health            # 看配置与索引状态
 python scripts/ingest.py        # 知识块入库（需向量 Key）
@@ -43,6 +43,25 @@ python cli.py chat              # 或直接用 CLI 聊
 ```
 
 Unity：见 `unity/NpcAgent/README.md`（Plane + Cube + Capsule，两天能跑通）。
+
+### 2.0 只用一把硅基流动 Key（最省事的组合）
+
+硅基流动同时提供对话与向量，一把 Key 就能跑全套：
+
+```ini
+CHAT_PROVIDER=siliconflow
+EMBED_PROVIDER=siliconflow
+SILICONFLOW_API_KEY=sk-xxxx
+SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+SILICONFLOW_CHAT_MODEL=deepseek-ai/DeepSeek-V3
+EMBEDDING_MODEL=BAAI/bge-m3
+```
+
+说明：
+
+1. 对话默认 `deepseek-ai/DeepSeek-V3`（模型 ID 在模型广场可查；若报 404 说明该型号下架或需 `Pro/` 前缀，换一个当前在售的即可）。
+2. 支持 `response_format=json_object` 的模型会用 JSON mode；不支持的会回 400，客户端自动摘掉该字段并降级为 prompt 约束，不需要你改配置。
+3. 一把 Key 只适合"跑通 + 演示"。真要做 23 条端到端评测，免费额度会限流，延迟可能压不住 P50<3s；到那一步再考虑换回 DeepSeek 直连。
 
 ### 2.1 用智谱 GLM（一把 Key 跑全套）
 
@@ -104,7 +123,7 @@ backend/
     main.py     FastAPI 入口
   data/         characters / chunks(43 条) / tests(23 条) / calibration.json
   scripts/      ingest / calibrate_threshold / eval_rag / eval_all / check_provider
-  tests/        44 条离线测试
+  tests/        45 条离线测试
 unity/NpcAgent/Assets/Scripts/   5 个 C# 脚本 + 搭建说明
 docs/           P0-summary / contract / design / gameplay
 ```

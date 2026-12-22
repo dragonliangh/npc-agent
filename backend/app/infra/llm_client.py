@@ -2,7 +2,9 @@
 
 支持：
 - deepseek（deepseek-chat，JSON mode 可用）
+- siliconflow（硅基流动，同一把 Key 还能跑 bge-m3 向量）
 - zhipu（GLM 系列，/api/paas/v4，GLM-4 系列不支持 response_format）
+- nvidia（NVIDIA NIM，JSON mode 只保证"合法 JSON"，可为空）
 
 差异处理（这就是 provider 预设存在的理由）：
 1. GLM-4 系列没有 `response_format=json_object`（文档：仅 GLM-5.3 及以上支持）
@@ -35,6 +37,14 @@ PRESETS: dict[str, ProviderPreset] = {
         name="deepseek",
         base_url="https://api.deepseek.com",
         default_model="deepseek-chat",
+        supports_json_mode=True,
+    ),
+    "siliconflow": ProviderPreset(
+        name="siliconflow",
+        base_url="https://api.siliconflow.cn/v1",
+        default_model="deepseek-ai/DeepSeek-V3",
+        # 硅基流动对部分模型支持 response_format=json_object；不支持的会回 400，
+        # 客户端会自动摘掉该字段重试一次并把 json_mode 置 False。
         supports_json_mode=True,
     ),
     "zhipu": ProviderPreset(

@@ -71,12 +71,16 @@ class Settings:
     def load(cls) -> "Settings":
         s = cls()
 
-        # 对话 provider：deepseek（默认）/ zhipu（GLM）/ nvidia（NIM）
+        # 对话 provider：deepseek（默认）/ siliconflow / zhipu（GLM）/ nvidia（NIM）
         s.chat_provider = _env("CHAT_PROVIDER", "deepseek").lower()
         if s.chat_provider == "zhipu":
             s.llm_api_key = _env("ZHIPU_API_KEY")
             s.llm_base_url = _env("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
             s.llm_model = _env("ZHIPU_MODEL", "glm-4.7")
+        elif s.chat_provider == "siliconflow":
+            s.llm_api_key = _env("SILICONFLOW_API_KEY")
+            s.llm_base_url = _env("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1")
+            s.llm_model = _env("SILICONFLOW_CHAT_MODEL", "deepseek-ai/DeepSeek-V3")
         elif s.chat_provider == "nvidia":
             s.llm_api_key = _env("NVIDIA_API_KEY")
             s.llm_base_url = _env("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
