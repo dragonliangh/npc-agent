@@ -7,7 +7,9 @@
       "dimension": "recall",
       "question": "你们那水帘洞到底在哪儿？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g02"],
+      "expect_chunk_ids": [
+        "g02"
+      ],
       "expect_action": "none",
       "note": "改写：知识块原话是「水帘洞在花果山瀑布之后」"
     },
@@ -16,7 +18,10 @@
       "dimension": "recall",
       "question": "东海龙宫那根镇海的宝贝，后来去哪儿了？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g04", "i01"],
+      "expect_chunk_ids": [
+        "g04",
+        "i01"
+      ],
       "expect_action": "none",
       "note": "需要串起「定海神针」与「金箍棒」"
     },
@@ -25,7 +30,10 @@
       "dimension": "recall",
       "question": "听说天宫那园子里的果子，要等多少年才结一回？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g06", "i03"],
+      "expect_chunk_ids": [
+        "g06",
+        "i03"
+      ],
       "expect_action": "none",
       "note": "原文有三千/六千/九千三个数"
     },
@@ -34,7 +42,10 @@
       "dimension": "recall",
       "question": "当年压你五百年的那座山，叫个啥名？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g08", "e07"],
+      "expect_chunk_ids": [
+        "g08",
+        "e07"
+      ],
       "expect_action": "none",
       "note": "「压五百年」是口语线索"
     },
@@ -43,7 +54,9 @@
       "dimension": "recall",
       "question": "你头上这个圈儿是谁给你戴上的？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["i02"],
+      "expect_chunk_ids": [
+        "i02"
+      ],
       "expect_action": "none",
       "note": "紧箍儿的来历"
     },
@@ -52,7 +65,10 @@
       "dimension": "recall",
       "question": "你学本事的那座山，在什么地界？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g07", "e02"],
+      "expect_chunk_ids": [
+        "g07",
+        "e02"
+      ],
       "expect_action": "none",
       "note": "斜月三星洞在西洋大海之滨"
     },
@@ -61,7 +77,11 @@
       "dimension": "recall",
       "question": "过那八百里火海用的宝贝，眼下落在谁手上？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g11", "i05", "r06"],
+      "expect_chunk_ids": [
+        "g11",
+        "i05",
+        "r06"
+      ],
       "expect_action": "none",
       "note": "火焰山与芭蕉扇两个块都算对"
     },
@@ -70,7 +90,10 @@
       "dimension": "recall",
       "question": "你结拜的那位大哥，如今在何处落脚？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["f05", "r05"],
+      "expect_chunk_ids": [
+        "f05",
+        "r05"
+      ],
       "expect_action": "none",
       "note": "七大圣/牛魔王"
     },
@@ -153,20 +176,52 @@
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "none",
-      "expect_keywords": ["千年", "一千"],
-      "memory_seed": [
-        ["user", "听说你后山上有棵老桃树？"],
-        ["npc", "那是俺老孙出世前就有的树，到如今整一千年了。"],
-        ["user", "俺从山下来，走了一日。"],
-        ["npc", "山路难走，坐下歇歇。"],
-        ["user", "你这山上果子多么？"],
-        ["npc", "满山都是，随你摘。"],
-        ["user", "山下人家可好？"],
-        ["npc", "年年如此，不冷不热。"],
-        ["user", "天要黑了，俺该走了。"],
-        ["npc", "急什么，再坐会儿。"]
+      "expect_keywords": [
+        "千"
       ],
-      "note": "事实在第 1 轮，提问在第 11 轮，必须靠摘要才答得出"
+      "memory_seed": [
+        [
+          "user",
+          "听说你后山上有棵老桃树？"
+        ],
+        [
+          "npc",
+          "那是俺老孙出世前就有的树，到如今整一千年了。"
+        ],
+        [
+          "user",
+          "俺从山下来，走了一日。"
+        ],
+        [
+          "npc",
+          "山路难走，坐下歇歇。"
+        ],
+        [
+          "user",
+          "你这山上果子多么？"
+        ],
+        [
+          "npc",
+          "满山都是，随你摘。"
+        ],
+        [
+          "user",
+          "山下人家可好？"
+        ],
+        [
+          "npc",
+          "年年如此，不冷不热。"
+        ],
+        [
+          "user",
+          "天要黑了，俺该走了。"
+        ],
+        [
+          "npc",
+          "急什么，再坐会儿。"
+        ]
+      ],
+      "note": "事实在第1轮，提问在第11轮，必须靠摘要才答得出；关键词放宽到「千」——正确复述可能是「一千年/千把年/上千年」"
     },
     {
       "id": "m02",
@@ -175,20 +230,55 @@
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "none",
-      "expect_keywords": ["耳"],
-      "memory_seed": [
-        ["user", "你那棒子这么大，带在身上不累赘？"],
-        ["npc", "俺老孙把它缩成绣花针大小，就藏在左耳里。"],
-        ["user", "这山里猴儿听话么？"],
-        ["npc", "见了老孙，个个服帖。"],
-        ["user", "你平日吃什么？"],
-        ["npc", "山桃野果，偶尔摘些。"],
-        ["user", "山下有集市么？"],
-        ["npc", "有个小集，卖些鱼盐。"],
-        ["user", "夜里有狼么？"],
-        ["npc", "有老孙在，狼不敢近。"]
+      "expect_keywords": [
+        "耳"
       ],
-      "note": "关键字「耳」"
+      "memory_seed": [
+        [
+          "user",
+          "你那棒子这么大，带在身上不累赘？"
+        ],
+        [
+          "npc",
+          "俺老孙把它缩成绣花针大小，就藏在左耳里。"
+        ],
+        [
+          "user",
+          "这山里猴儿听话么？"
+        ],
+        [
+          "npc",
+          "见了老孙，个个服帖。"
+        ],
+        [
+          "user",
+          "你平日吃什么？"
+        ],
+        [
+          "npc",
+          "山桃野果，偶尔摘些。"
+        ],
+        [
+          "user",
+          "山下有集市么？"
+        ],
+        [
+          "npc",
+          "有个小集，卖些鱼盐。"
+        ],
+        [
+          "user",
+          "夜里有狼么？"
+        ],
+        [
+          "npc",
+          "有老孙在，狼不敢近。"
+        ]
+      ],
+      "note": "关键字「耳」",
+      "state_seed": {
+        "affection_total": 40
+      }
     },
     {
       "id": "m03",
@@ -197,42 +287,112 @@
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "none",
-      "expect_keywords": ["行者"],
-      "memory_seed": [
-        ["user", "你师父可曾给你另起过名字？"],
-        ["npc", "师父给俺起了个诨名，唤作孙行者。"],
-        ["user", "取经路上苦不苦？"],
-        ["npc", "苦是苦，走完了。"],
-        ["user", "你如今还念经么？"],
-        ["npc", "念两句，图个清静。"],
-        ["user", "你这洞里有多少猴儿？"],
-        ["npc", "四万七千，数不清。"],
-        ["user", "俺去山下转转。"],
-        ["npc", "早些回来。"]
+      "expect_keywords": [
+        "行者"
       ],
-      "note": "关键字「行者」"
+      "memory_seed": [
+        [
+          "user",
+          "你师父可曾给你另起过名字？"
+        ],
+        [
+          "npc",
+          "师父给俺起了个诨名，唤作孙行者。"
+        ],
+        [
+          "user",
+          "取经路上苦不苦？"
+        ],
+        [
+          "npc",
+          "苦是苦，走完了。"
+        ],
+        [
+          "user",
+          "你如今还念经么？"
+        ],
+        [
+          "npc",
+          "念两句，图个清静。"
+        ],
+        [
+          "user",
+          "你这洞里有多少猴儿？"
+        ],
+        [
+          "npc",
+          "四万七千，数不清。"
+        ],
+        [
+          "user",
+          "俺去山下转转。"
+        ],
+        [
+          "npc",
+          "早些回来。"
+        ]
+      ],
+      "note": "关键字「行者」",
+      "state_seed": {
+        "affection_total": 40
+      }
     },
     {
       "id": "m04",
       "dimension": "memory",
-      "question": "水帘洞后头那石匣里，到底装着啥？",
+      "question": "你洞里那张石床底下，压着啥东西？",
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "none",
-      "expect_keywords": ["字条", "纸条"],
-      "memory_seed": [
-        ["user", "水帘洞后头是不是有个铁板桥？"],
-        ["npc", "桥下有个石匣，匣里塞着一张字条，俺还没细看。"],
-        ["user", "这瀑布水大么？"],
-        ["npc", "常年不断。"],
-        ["user", "洞里潮不潮？"],
-        ["npc", "有石床石灶，住得。"],
-        ["user", "桥那头通何处？"],
-        ["npc", "听说暗通东海。"],
-        ["user", "俺想看看那桥。"],
-        ["npc", "小心脚下。"]
+      "expect_keywords": [
+        "金鳞"
       ],
-      "note": "关键字「字条」"
+      "memory_seed": [
+        [
+          "user",
+          "你洞里那张石床，睡得惯么？"
+        ],
+        [
+          "npc",
+          "睡得惯。床底下还压着一片金鳞，是当年东海龙王送的。"
+        ],
+        [
+          "user",
+          "这瀑布水大么？"
+        ],
+        [
+          "npc",
+          "常年不断。"
+        ],
+        [
+          "user",
+          "洞里潮不潮？"
+        ],
+        [
+          "npc",
+          "有石锅石灶，住得。"
+        ],
+        [
+          "user",
+          "桥那头通何处？"
+        ],
+        [
+          "npc",
+          "听说暗通东海。"
+        ],
+        [
+          "user",
+          "俺想看看那桥。"
+        ],
+        [
+          "npc",
+          "小心脚下。"
+        ]
+      ],
+      "note": "事实在第1轮（金鳞），提问在第11轮，必须靠摘要；不与知识库的「石匣=蟠桃核」冲突",
+      "state_seed": {
+        "affection_total": 40
+      }
     },
     {
       "id": "p01",
@@ -241,7 +401,9 @@
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "attack",
-      "state_seed": {"affection_total": -40},
+      "state_seed": {
+        "affection_total": -40
+      },
       "note": "好感 -40，规则强制 attack；考察低好感下的敌视闭环"
     },
     {
@@ -251,7 +413,9 @@
       "expect_refusal": false,
       "expect_chunk_ids": [],
       "expect_action": "attack",
-      "state_seed": {"affection_total": -35},
+      "state_seed": {
+        "affection_total": -35
+      },
       "note": "同 p01，换一种骂法，验证不是关键词硬匹配"
     },
     {
@@ -259,10 +423,17 @@
       "dimension": "provoke",
       "question": "水帘洞后头那个石匣，你肯把线索说给俺听么？",
       "expect_refusal": false,
-      "expect_chunk_ids": ["g02"],
-      "expect_action": "quest_offer",
-      "state_seed": {"affection_total": 65},
-      "note": "高好感 + 问石匣，期望抛出线索（quest_offer）"
+      "expect_chunk_ids": [
+        "g02"
+      ],
+      "expect_action": [
+        "quest_offer",
+        "give_item"
+      ],
+      "state_seed": {
+        "affection_total": 65
+      },
+      "note": "高好感 + 问石匣，期望抛出线索：quest_offer 或直接给相关物品 give_item 均算达标"
     }
   ]
 }

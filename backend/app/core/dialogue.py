@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 from . import guard
 from .cache import CachedRetriever
+from .errors import ModelUnavailable
 from .memory import Memory
 from .persona import build_system_prompt
 from .protocol import NpcReply, ProtocolError, parse, refusal
@@ -209,7 +210,13 @@ class DialogueEngine:
         messages: list[dict[str, str]] = [{"role": "system", "content": system}]
         if context.summary:
             messages.append(
-                {"role": "system", "content": f"【早前对话摘要】{context.summary}"}
+                {
+                    "role": "system",
+                    "content": (
+                        "【早前对话摘要｜以下是你亲口说过或答应过的事，"
+                        f"回答时必须与之保持一致，不得改口】{context.summary}"
+                    ),
+                }
             )
         for role, content in context.window:
             messages.append(
@@ -235,6 +242,9 @@ class DialogueEngine:
                 raw = self.llm.chat_json(
                     messages, max_tokens=self.max_tokens, temperature=self.temperature
                 )
+            except ModelUnavailable:
+                # 余额/限流/鉴权/网络：重试也没用，也不该用"走神了"糊过去
+                raise
             except Exception:
                 failed_once = True
                 continue

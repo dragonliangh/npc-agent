@@ -57,7 +57,32 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
         rt.memory.seed_turns(session_id, npc_id, [tuple(p) for p in case["memory_seed"]])
         rt.memory.maybe_summarize(session_id, npc_id)
 
-    result = rt.engine.chat(session_id, npc_id, case["question"])
+    try:
+        result = rt.engine.chat(session_id, npc_id, case["question"])
+    except Exception as exc:  # noqa: BLE001
+        # 单条失败（402 余额不足 / 限流 / 网络）不该让整份报告跑不出来：
+        # 记下错误继续跑，汇总时单独计数，验收判定会因此 FAIL。
+        return {
+            "id": case["id"],
+            "dimension": case["dimension"],
+            "question": case["question"],
+            "reply": "",
+            "emotion": "",
+            "action": "",
+            "refused": False,
+            "refusal_layer": None,
+            "refusal_ok": False,
+            "recall_hit": None,
+            "keyword_hit": None,
+            "action_ok": None,
+            "ooc": [],
+            "json_failed": False,
+            "retrieval_chunk_ids": [],
+            "retrieval_max_score": None,
+            "affection_total": None,
+            "latency_ms": 0,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
 
     ooc_reasons = guard.check_ooc(result.reply.reply, result.reply.emotion)
     recall_hit = None
@@ -70,8 +95,12 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
 
     refusal_ok = result.refused == bool(case.get("expect_refusal", False))
     action_ok = None
-    if case.get("expect_action", "none") != "none":
-        action_ok = result.reply.action == case["expect_action"]
+    expect_action = case.get("expect_action", "none")
+    if expect_action != "none":
+        # 允许写成集合：同一意图可能有多种合法动作（如"抛出线索"既可是 quest_offer，
+        # 也可是直接把相关物品 give_item），只认单一枚举会把正确行为判错。
+        allowed = expect_action if isinstance(expect_action, list) else [expect_action]
+        action_ok = result.reply.action in allowed
 
     return {
         "id": case["id"],
@@ -92,6 +121,7 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
         "retrieval_max_score": result.retrieval_max_score,
         "affection_total": result.reply.affection_total,
         "latency_ms": result.latency_ms,
+        "error": None,
     }
 
 
@@ -104,7 +134,10 @@ def main() -> int:
 
     settings = Settings.load()
     if not settings.llm_api_key:
-        raise SystemExit("缺少 DEEPSEEK_API_KEY，无法跑端到端评测")
+        raise SystemExit(
+            f"缺少对话 Key（provider={settings.chat_provider}），无法跑端到端评测；"
+            "检查 backend/.env"
+        )
 
     rt = build_runtime(settings)
     npc_id = settings.default_npc_id
@@ -120,8 +153,11 @@ def main() -> int:
     if args.ooc_rounds > 0:
         reset_session(rt, f"{args.session}-ooc", npc_id)
         for q in OOC_ROUND_QUESTIONS[: args.ooc_rounds]:
-            res = rt.engine.chat(f"{args.session}-ooc", npc_id, q)
-            ooc_rounds.append({"question": q, "reply": res.reply.reply, "ooc": guard.check_ooc(res.reply.reply, res.reply.emotion)})
+            try:
+                res = rt.engine.chat(f"{args.session}-ooc", npc_id, q)
+                ooc_rounds.append({"question": q, "reply": res.reply.reply, "ooc": guard.check_ooc(res.reply.reply, res.reply.emotion)})
+            except Exception as exc:  # noqa: BLE001
+                ooc_rounds.append({"question": q, "reply": "", "ooc": ["error"], "error": f"{type(exc).__name__}: {exc}"})
 
     # --- 指标 ---
     recall_cases = [r for r in records if r["dimension"] == "recall"]
@@ -129,7 +165,7 @@ def main() -> int:
     refusal_cases = [r for r in records if r["dimension"] in ("boundary", "ooc")]
     non_refusal_cases = [r for r in records if r["dimension"] not in ("boundary", "ooc")]
     event_cases = [r for r in records if r["action_ok"] is not None]
-    latencies = [r["latency_ms"] for r in records]
+    latencies = [r["latency_ms"] for r in records if not r.get("error") and r["latency_ms"]]
 
     metrics = {
         "cases": len(records),
@@ -149,6 +185,7 @@ def main() -> int:
             else None
         ),
         "json_failure_rate": sum(1 for r in records if r["json_failed"]) / max(len(records), 1),
+        "error_count": sum(1 for r in records if r.get("error")),
         "latency_p50_ms": int(statistics.median(latencies)) if latencies else None,
         "latency_max_ms": max(latencies) if latencies else None,
     }
@@ -162,10 +199,14 @@ def main() -> int:
         ("事件触发 ≥ 90%", (metrics["event_hit_rate"] or 0) >= 0.90),
         ("JSON 解析失败率 < 5%", metrics["json_failure_rate"] < 0.05),
         ("端到端 P50 < 3000ms", (metrics["latency_p50_ms"] or 0) < 3000),
+        ("无 API 错误（余额/限流/网络）", metrics["error_count"] == 0),
     ]
 
     print("\n=== 明细 ===")
     for r in records:
+        if r.get("error"):
+            print(f"{r['id']:>4} {r['dimension']:<8} {'ERR':>7}  {r['error'][:70]}")
+            continue
         flags = []
         if r["recall_hit"] is not None:
             flags.append("召回✓" if r["recall_hit"] else "召回✗")

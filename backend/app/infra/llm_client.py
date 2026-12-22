@@ -19,8 +19,10 @@ from dataclasses import dataclass
 
 import httpx
 
+from ..core.errors import ModelUnavailable
 
-class LLMError(RuntimeError):
+
+class LLMError(ModelUnavailable):
     """外部模型不可用/返回不合法。调用方决定降级话术。"""
 
 

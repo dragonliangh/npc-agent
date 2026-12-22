@@ -48,3 +48,17 @@ def test_seed_turns_and_context(conn):
     ctx = memory.build_context("s1", "sunwukong")
     assert ctx.total_turns == 3
     assert ctx.window == [("npc", "b"), ("user", "c")]
+
+
+def test_summarizer_failure_keeps_old_summary(conn):
+    """摘要调用失败（余额/限流）不该把整轮对话打崩，旧摘要保留、返回 None。"""
+    from app.core.errors import ModelUnavailable
+
+    def boom(previous: str, transcript: str) -> str:
+        raise ModelUnavailable("http 402: balance insufficient")
+
+    memory = Memory(conn, summarizer=boom, window_turns=2, trigger_overflow=1)
+    for i in range(6):
+        memory.add_turn("s1", "sunwukong", "user", f"t{i}")
+    assert memory.maybe_summarize("s1", "sunwukong") is None
+    assert memory.get_summary("s1", "sunwukong") in (None, "")

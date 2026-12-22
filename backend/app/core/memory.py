@@ -153,7 +153,11 @@ class Memory:
             return None
 
         transcript = "\n".join(f"{role}: {content}" for role, content in rows)
-        new_summary = self.summarizer(summary, transcript).strip()
+        try:
+            new_summary = self.summarizer(summary, transcript).strip()
+        except Exception:  # noqa: BLE001
+            # 摘要只是压缩手段，失败不该让整轮对话崩掉：保留旧摘要，等下一轮再试。
+            return None
         new_summary = " ".join(new_summary.split())[: self.summary_max_chars]
         self.set_summary(session_id, npc_id, cutoff, new_summary)
         return new_summary

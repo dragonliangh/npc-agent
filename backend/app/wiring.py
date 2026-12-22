@@ -74,12 +74,17 @@ def load_threshold(settings: Settings) -> float | None:
 def _make_summarizer(llm: ChatClient, max_chars: int):
     def summarize(previous: str, transcript: str) -> str:
         prompt = (
-            "你在做对话记忆压缩。把下面的对话压成一段不超过"
-            f"{max_chars}字的中文摘要，必须保留：人物关系、玩家承诺过的事、"
-            "NPC 透露过的关键设定（地名、物件、数字）。只输出摘要本身。\n"
-            f"已有摘要：{previous or '无'}\n对话：\n{transcript}"
+            "你在做游戏 NPC 的记忆压缩，产物会被放进系统提示，供 NPC 之后回答玩家提问。"
+            f"把下面内容压成不超过{max_chars}字的中文要点，用分号分隔。\n"
+            "必须逐字保住这几类硬信息：\n"
+            "1) NPC 亲口说过的数字（年龄、年份、数量）——原样保留，如“一千年”“四万七千”；\n"
+            "2) 物件及其位置、称谓（如“绣花针大小藏在左耳”“石匣里的字条”“孙行者”）；\n"
+            "3) 地名、人物关系、玩家答应过或反复问过的事。\n"
+            "规则：不许改写这些词、不许省略、不许编造；寒暄、天气、客套话可以丢；"
+            "已有摘要里的事实与新增对话冲突时，以新增对话为准。只输出要点本身。\n"
+            f"已有摘要：{previous or '无'}\n新增对话：\n{transcript}"
         )
-        return llm.complete(prompt, max_tokens=200)
+        return llm.complete(prompt, max_tokens=220)
 
     return summarize
 

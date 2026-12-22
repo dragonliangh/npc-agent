@@ -4,6 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ..core.errors import ModelUnavailable
+
 router = APIRouter()
 
 MAX_MESSAGE_CHARS = 500
@@ -63,7 +65,14 @@ def chat(req: ChatRequest, request: Request) -> ChatResponse:
         # 依赖缺失是环境问题，不是角色问题：明确报错，不假装在对话
         raise HTTPException(status_code=503, detail={"error": "llm_unavailable"})
 
-    result = runtime.engine.chat(req.session_id, req.npc_id, message)
+    try:
+        result = runtime.engine.chat(req.session_id, req.npc_id, message)
+    except ModelUnavailable as exc:
+        # 余额不足 / 限流 / 鉴权失败：别用"走神了"掩盖，明确告诉调用方可以重试
+        raise HTTPException(
+            status_code=503,
+            detail={"error": "llm_unavailable", "reason": str(exc)[:160]},
+        )
     return ChatResponse(**result.to_dict())
 
 

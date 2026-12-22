@@ -18,6 +18,10 @@ backend/data/npc_agent.db-*
 backend/data/chroma/
 backend/reports/*.json
 !backend/reports/.gitkeep
+# 阈值标定产物：绑定当前 embedding provider，换 provider 必须重跑，不入库
+backend/data/calibration.json
+backend/eval_run.log
+backend/eval_err.log
 
 # --- Unity 生成物（工程本身走 README 手工搭）---
 unity/**/Library/
