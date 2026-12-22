@@ -51,7 +51,7 @@ python -m uvicorn app.main:app --port 8000   # 起服务（Unity 连这个）
 python cli.py chat              # 或直接用 CLI 聊
 ```
 
-Unity：见 `unity/NpcAgent/README.md`（Plane + Cube + Capsule，两天能跑通）。
+Unity：工程已就绪，`unity/NpcAgent/README.md`；打开即自动生成灰盒场景（`Assets/Editor/GreyboxBuilder.cs`），只需装 Unity 2022.3 LTS。
 
 ### 2.0 只用一把硅基流动 Key（最省事的组合）
 
