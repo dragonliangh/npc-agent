@@ -33,6 +33,8 @@ unity/**/Logs/
 unity/**/UserSettings/
 unity/**/*.csproj
 unity/**/*.sln
+# 批处理编译/生成场景的日志（每次重跑都会覆盖）
+unity_build.log
 
 # --- 个人材料：面试/简历/笔记一律不入库 ---
 interview/

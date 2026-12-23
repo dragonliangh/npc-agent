@@ -10,8 +10,8 @@
 - [ ] `.venv` 可跑：`.\.venv\Scripts\python.exe --version`
 - [ ] `backend/data/calibration.json` 存在（没有则 L2 阈值不生效，会显式降级并告警）
 - [ ] 知识库已入库：`.\.venv\Scripts\python.exe scripts\ingest.py --dry-run` → **读到 44 条**
-- [ ] **Unity 已装**：2022.3 LTS + Built-in RP（不选 URP）+ Personal 许可已登录
-  —— 灰盒的 6 个 C# 文件（5 运行时 + 1 编辑器脚本）**从未在本机编译过**，这是当前最大的未验证项，务必留出时间
+- [ ] **编辑器与许可就绪**：本机 `D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe`（团结引擎 2022.3.62t20，Built-in 管线），个人版许可已激活（未激活会直接 `No valid Unity Editor license found`）
+  —— 6 个 C# 脚本已于 2026-12-23 批处理编译通过、`Assets/Scenes/Greybox.unity` 已生成入库；**还没验的是编辑器里 Play 的人眼联调**，留 10 分钟
 
 ## T-30min：探针（判断当天平台状态）
 
@@ -50,14 +50,14 @@ Invoke-RestMethod http://127.0.0.1:8000/state/demo    # 期望 affection_total=0
 
 ## T-5min：Unity 灰盒
 
-1. Unity Hub 打开 `D:\python\npc-agent\unity\NpcAgent`（2022.3 LTS / Built-in）
+1. 打开 `D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe` → 项目列表选 `D:\python\npc-agent\unity\NpcAgent`（本机实测环境；用标准 Unity 2022.3 LTS 也一样）
 2. 等首次导入；Console **必须无编译错误**（有错则菜单不会出现，此时直接走兜底演示）
 3. 若弹 TMP Importer：点 Import 或关掉都行——本项目用 legacy uGUI `Text`，不依赖 TMP
 4. **中文字体不用手动换**：`GreyboxBuilder` 用 `Font.CreateDynamicFontFromOSFont` 取系统雅黑，缺字才回落到 `LegacyRuntime.ttf`
-5. 菜单 **`NPC Agent` → `① 生成灰盒场景`**：自动建场景并**直接赋好全部引用**（相机/灯光/玩家/Cube/气泡 Canvas/对话面板/EventSystem），不用手拖字段
+5. 打开 **`Assets/Scenes/Greybox.unity`**（已入库，直接就是搭好的场景）；想重建再走菜单 **`NPC Agent` → `① 生成灰盒场景`**，它会把 10 个引用全部重新赋好
 6. 选中挂 `NpcApiClient` 的物体，核对三个字段：`baseUrl = http://127.0.0.1:8000`、`sessionId = demo`、`npcId = sunwukong`（**没有** mode/httpBaseUrl/resetOnStart 这类字段，不要找）
-7. 可选：菜单 **`NPC Agent` → `② 检查后端连通`**，Console 打一行连通结果
-8. Play：**WASD** 移动、走近按 **E** 开对话、**Esc** 关面板；**发消息要点「发送」按钮**（代码没接回车键）
+7. 可选：菜单 **`NPC Agent` → `② 检查后端连通`**，会直接打开 `http://127.0.0.1:8000/docs`
+8. Play：**WASD** 移动、走近按 **E** 开对话、**Esc** 关面板；**发消息要点「说」按钮**（代码没接回车键）
 
 > 编译失败 / 场景生成失败 → 立刻走下面的「兜底演示」，**不要现场调 C#**。
 

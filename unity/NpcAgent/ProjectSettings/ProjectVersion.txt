@@ -1,1 +1,3 @@
-m_EditorVersion: 2022.3.20f1
+m_EditorVersion: 2022.3.62t20
+m_EditorVersionWithRevision: 2022.3.62t20 (cb1d03ff0a43)
+m_TuanjieEditorVersion: 1.11.3

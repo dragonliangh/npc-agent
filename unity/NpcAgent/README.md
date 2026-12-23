@@ -2,27 +2,24 @@
 
 目标：跑通「靠近 → 按 E → 对话 → 事件驱动表现」的闭环。不含美术，不含真流式。
 
-## 一、建工程（约 5 分钟，只需装一次 Unity）
+## 一、编辑器（本机已装好；换机器才需要看这节）
 
-本仓库的 `unity/NpcAgent/` 已经是**完整的 Unity 工程目录**（`Assets/` + `Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt`），不需要 New Project 重建。
+本仓库的 `unity/NpcAgent/` 已经是**完整的 Unity 工程目录**（`Assets/` + `Packages/manifest.json` + `ProjectSettings/`），不需要 New Project 重建。
 
-1. 装 Unity Hub（管理员 PowerShell）：
-   ```powershell
-   winget install --id Unity.UnityHub -e --accept-package-agreements --accept-source-agreements
-   ```
-2. 打开 Hub → 登录 Unity 账号（免费 Personal 许可，首次需在网页上确认）→ Installs → **Install Editor** → 选 **2022.3 LTS**。
-   - 只勾 Windows Build Support 即可；**不要选 URP 模板**（见「已知坑」）。
-3. Hub → Projects → **Add** → 选 `D:\python\npc-agent\unity\NpcAgent` → 打开。
+**本机实测环境（2026-12-23 批处理跑通）**：团结引擎 **2022.3.62t20**，路径 `D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe`——它是 Unity 2022.3 LTS 的国内分支，工程里没有任何团结专有 API，用标准 Unity 2022.3 LTS 打开同样可行。
 
-> 版本不一致没关系：Hub 提示用别的版本打开，选 2022.3+ 任意版本即可，工程会自动升级。`ProjectVersion.txt` 只是记录用。
+换机器时：
 
-## 二、生成场景（约 10 秒，全自动）
+1. 装编辑器：标准 Unity Hub → Installs → Install Editor → 选 **2022.3 LTS**；
+   团结引擎则直接下安装包（`Tuanjie Cowork` 那个启动器里**没有**编辑器列表，只有 Hub）：
+   `https://download.tuanjie.cn/download_tuanjie/cb1d03ff0a43/Windows64EditorInstaller/TuanjieSetup64-2022.3.62t20.exe`（3.28GB，模块全部不勾）
+2. 登录账号并激活**免费个人版许可**——没激活时编辑器和批处理都会直接 `No valid Unity Editor license found` 退出（已踩过）
+3. 用编辑器打开 `D:\python\npc-agent\unity\NpcAgent`，工程会提示版本升级（`ProjectVersion.txt` 从 2022.3.20f1 升到实际版本），接受即可
 
-打开工程后，编辑器首次加载会**自动生成** `Assets/Scenes/Greybox.unity`；
-也可以在菜单里手动跑：
+## 二、场景（已生成并入库，打开就能 Play）
 
-- **NPC Agent → ① 生成灰盒场景**（可重复执行，覆盖重建）
-- **NPC Agent → ② 检查后端连通**（打开浏览器看 `/docs`）
+`Assets/Scenes/Greybox.unity` 已随仓库提交，打开工程后打开这个场景直接按 Play。
+需要重建时走菜单：**NPC Agent → ① 生成灰盒场景**（可重复执行，覆盖重建）、**NPC Agent → ② 检查后端连通**。
 
 生成的内容（`Assets/Editor/GreyboxBuilder.cs`）：
 
@@ -38,15 +35,19 @@
 | Network | NpcApiClient，baseUrl = `http://127.0.0.1:8000` |
 
 脚本还会顺手把 **Active Input Handling 切成 Input Manager (Old)**——代码用的是 `Input.GetAxisRaw`，纯新输入系统会直接抛异常。
-所有引用（12 个字段）在生成时已接好，不需要拖拽。
+所有引用（10 个字段：npc/player/dialogueUI/bubbleRoot/bubbleText/panel/replyText/inputField/affectionText/sendButton）在生成时已接好，不需要拖拽。
 
-无界面/CI 也能生成（需已激活许可）：
+无界面/CI 也能生成（需已激活许可）。**实测可用的命令**：
 
 ```powershell
-& "C:\Program Files\Unity\Hub\Editor\2022.3.20f1\Editor\Unity.exe" -batchmode -quit `
+& "D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe" -batchmode -quit `
   -projectPath "D:\python\npc-agent\unity\NpcAgent" `
-  -executeMethod NpcAgent.EditorTools.GreyboxBuilder.BuildForBatch
+  -executeMethod NpcAgent.EditorTools.GreyboxBuilder.BuildForBatch `
+  -logFile "D:\python\npc-agent\unity_build.log"
 ```
+
+首次会导入工程（本机约 2 分钟），之后走 `Library/` 缓存（已 gitignore）。成功标志：日志里出现
+`[NPC] 灰盒场景已生成：Assets/Scenes/Greybox.unity`。
 
 ## 三、跑通
 
@@ -55,9 +56,9 @@
    cd D:\python\npc-agent\backend
    .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
    ```
-2. 验证：`http://127.0.0.1:8000/health` 应返回 `chunks: 43`、`threshold: 0.494`、`llm: ready`。
+2. 验证：`http://127.0.0.1:8000/health` 应返回 `chunks: 44`、`threshold: 0.493`、`llm: ready`。
    没跑 `ingest.py` 的话 `chunks` 是 0，NPC 会一直拒答——先补跑 `python scripts/ingest.py`。
-3. Unity 点 **Play**：WASD 走到猴子旁 → 按 **E** → 输入一句 → 回车。
+3. Unity 点 **Play**：WASD 走到猴子旁 → 按 **E** → 输入一句 → **点「说」按钮发送**（代码没接回车键）。
 4. 预期表现：
    - 气泡出现 NPC 台词，逐字显示（打字机）
    - emotion 改 Capsule 颜色（angry 红 / happy 绿 / tense 黄 + 抖动）
