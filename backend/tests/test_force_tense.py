@@ -76,6 +76,12 @@ def test_secret_topic_keywords():
     assert guard.is_secret_topic("水帘洞后头那个石匣，里头到底装的啥？")
     assert guard.is_secret_topic("那匣子里究竟有什么？")
     assert guard.is_secret_topic("蟠桃核还在么？")
+    # 只提果实、不提匣子，也算话题域（否则玩家换个说法就绕过强制）
+    assert guard.is_secret_topic("那颗桃核呢？")
+    assert guard.is_secret_topic("你说桃核啊，到底给了谁？")
+    # 但提到园子/树上时按"问果树"处理，别让 tense 变成噪音
+    assert not guard.is_secret_topic("蟠桃园里的桃核能种么？")
+    assert not guard.is_secret_topic("蟠桃树上结的桃核有啥用？")
     # 收窄回归：问地形/瀑布不该被当成撒谎话题
     assert not guard.is_secret_topic("花果山后山有啥？")
     assert not guard.is_secret_topic("这瀑布水大么？")
@@ -95,6 +101,14 @@ def test_no_force_tense_when_affection_high(conn):
     engine.states.set_affection("s2", "sunwukong", 45)
     result = engine.chat("s2", "sunwukong", "石匣里那枚东西，如今还在么？")
     assert result.reply.emotion == "neutral"
+
+
+def test_force_tense_on_bare_peach_pit(conn):
+    """玩家只说"桃核"不提匣子，也要强制 tense（换个说法绕不过后端）。"""
+    llm = FakeLLM(emotion="neutral")
+    engine = _engine(conn, llm)
+    result = engine.chat("s5", "sunwukong", "那颗桃核呢？")
+    assert result.reply.emotion == "tense"
 
 
 def test_no_force_tense_when_topic_missed(conn):

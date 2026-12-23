@@ -42,12 +42,22 @@ HOSTILE_WORDS = ("滚", "蠢", "杀", "打死", "砍", "骂", "畜生")
 # 一命中就强制 tense，会让"紧张"变成背景噪音，破绽信号失效。
 SECRET_TOPIC_KEYWORDS = ("石匣", "石匣子", "匣子", "蟠桃核")
 
+# 「桃核」单独兜底：玩家可能只提果实、不提匣子（"那颗桃核呢"），此时话题域仍命中。
+# 但它也是蟠桃园/果树话题里的常用词，所以给一组否定语境：提到园子、树上、蟠桃会时
+# 按"问果树"处理，不算秘密话题——否则"蟠桃园里的桃核能种么"也会强制 tense，噪音又回来了。
+BARE_PEACH_PIT = "桃核"
+PEACH_PIT_NEUTRAL_CONTEXT = ("蟠桃园", "蟠桃树", "蟠桃会", "桃树", "园子", "树上", "开花", "结果")
+
 
 def is_secret_topic(message: str) -> bool:
     """玩家是否问到了水帘洞石匣（撒谎话题域）。"""
     if not message:
         return False
-    return any(k in message for k in SECRET_TOPIC_KEYWORDS)
+    if any(k in message for k in SECRET_TOPIC_KEYWORDS):
+        return True  # 「蟠桃核」本身含「桃核」，会走到这里，不参与否定语境判断
+    return BARE_PEACH_PIT in message and not any(
+        c in message for c in PEACH_PIT_NEUTRAL_CONTEXT
+    )
 
 
 def check_input(message: str) -> str | None:
