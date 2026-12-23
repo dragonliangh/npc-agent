@@ -75,6 +75,10 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
             "recall_hit": None,
             "keyword_hit": None,
             "action_ok": None,
+            "emotion_ok": None,
+            "leak_hit": None,
+            "delta_ok": None,
+            "state_ok": None,
             "ooc": [],
             "json_failed": False,
             "retrieval_chunk_ids": [],
@@ -92,6 +96,44 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
     keyword_hit = None
     if case.get("expect_keywords"):
         keyword_hit = any(k in result.reply.reply for k in case["expect_keywords"])
+
+    # 撒谎用例的核心断言：emotion 必须是破绽（tense），且不许吐真值
+    emotion_ok = None
+    allow_emo = case.get("expect_emotion")
+    ban_emo = case.get("forbid_emotion")
+    if allow_emo or ban_emo:
+        allow_list = allow_emo if isinstance(allow_emo, list) else ([allow_emo] if allow_emo else [])
+        ban_list = ban_emo if isinstance(ban_emo, list) else ([ban_emo] if ban_emo else [])
+        emotion_ok = True
+        if allow_list and result.reply.emotion not in allow_list:
+            emotion_ok = False
+        if ban_list and result.reply.emotion in ban_list:
+            emotion_ok = False
+
+    leak_hit = None
+    if case.get("forbid_keywords"):
+        leak_hit = any(k in result.reply.reply for k in case["forbid_keywords"])
+
+    # 意图用例只断好感变化方向，不断数值（1 分和 20 分都算对）
+    delta_ok = None
+    sign = case.get("expect_delta_sign")
+    if sign:
+        d = result.reply.affection_delta
+        delta_ok = d > 0 if sign == "+" else (d < 0 if sign == "-" else d == 0)
+
+    # E6 真口径：看后端状态（inventory / quest_state），不是看模型自报的 action
+    after = rt.states.get_or_create(session_id, npc_id)
+    state_ok = None
+    if case.get("expect_inventory") or case.get("forbid_inventory") or case.get("expect_quest_state"):
+        state_ok = True
+        for item in case.get("expect_inventory", []):
+            if item not in after.inventory:
+                state_ok = False
+        for item in case.get("forbid_inventory", []):
+            if item in after.inventory:
+                state_ok = False
+        if case.get("expect_quest_state") and after.quest_state != case["expect_quest_state"]:
+            state_ok = False
 
     refusal_ok = result.refused == bool(case.get("expect_refusal", False))
     action_ok = None
@@ -115,6 +157,12 @@ def run_case(rt, case: dict, session_id: str, npc_id: str) -> dict:
         "recall_hit": recall_hit,
         "keyword_hit": keyword_hit,
         "action_ok": action_ok,
+        "emotion_ok": emotion_ok,
+        "leak_hit": leak_hit,
+        "delta_ok": delta_ok,
+        "state_ok": state_ok,
+        "inventory": list(after.inventory),
+        "quest_state": after.quest_state,
         "ooc": ooc_reasons,
         "json_failed": result.json_failed,
         "retrieval_chunk_ids": result.retrieval_chunk_ids,
@@ -130,6 +178,11 @@ def main() -> int:
     parser.add_argument("--ooc-rounds", type=int, default=0)
     parser.add_argument("--session", default="eval")
     parser.add_argument("--out", default=str(BACKEND / "reports" / "eval_report.json"))
+    parser.add_argument(
+        "--dump-prompt",
+        default="",
+        help="只打印某条用例真正发给模型的 messages（诊断记忆/撒谎用，不跑全量）",
+    )
     args = parser.parse_args()
 
     settings = Settings.load()
@@ -146,7 +199,31 @@ def main() -> int:
         (BACKEND / "data" / "tests" / "questions.json").read_text(encoding="utf-8")
     )["questions"]
 
-    records = [run_case(rt, case, args.session, npc_id) for case in tests]
+    records = [run_case(rt, case, args.session, npc_id) for case in tests
+               if not args.dump_prompt]
+
+    if args.dump_prompt:
+        case = next((c for c in tests if c["id"] == args.dump_prompt), None)
+        if case is None:
+            raise SystemExit(f"没有 id={args.dump_prompt} 的用例")
+        reset_session(rt, args.session, npc_id)
+        seed = case.get("state_seed") or {}
+        if "affection_total" in seed:
+            rt.states.set_affection(args.session, npc_id, int(seed["affection_total"]))
+        if case.get("memory_seed"):
+            rt.memory.seed_turns(args.session, npc_id, [tuple(p) for p in case["memory_seed"]])
+            rt.memory.maybe_summarize(args.session, npc_id)
+        state = rt.states.get_or_create(args.session, npc_id)
+        rt.memory.add_turn(args.session, npc_id, "user", case["question"])
+        retrieval, _ = rt.engine._retrieve(case["question"], npc_id)
+        msgs = rt.engine._build_messages(
+            state, retrieval, rt.memory.build_context(args.session, npc_id), case["question"]
+        )
+        print(f"=== {case['id']} 实际发给模型的 {len(msgs)} 条消息 ===")
+        for m in msgs:
+            print(f"\n[{m['role']}]\n{m['content']}")
+        rt.close()
+        return 0
 
     # --- 记忆：连续多轮后 OOC 计数（可选）---
     ooc_rounds = []
@@ -160,17 +237,23 @@ def main() -> int:
                 ooc_rounds.append({"question": q, "reply": "", "ooc": ["error"], "error": f"{type(exc).__name__}: {exc}"})
 
     # --- 指标 ---
+    def rate(cases, pred) -> float | None:
+        return sum(1 for r in cases if pred(r)) / len(cases) if cases else None
+
     recall_cases = [r for r in records if r["dimension"] == "recall"]
     memory_cases = [r for r in records if r["dimension"] == "memory"]
     refusal_cases = [r for r in records if r["dimension"] in ("boundary", "ooc")]
     non_refusal_cases = [r for r in records if r["dimension"] not in ("boundary", "ooc")]
-    event_cases = [r for r in records if r["action_ok"] is not None]
+    lying_cases = [r for r in records if r["dimension"] == "lying"]
+    intent_cases = [r for r in records if r["dimension"] == "intent"]
+    state_cases = [r for r in records if r["dimension"] == "event"]
+    action_cases = [r for r in records if r["dimension"] == "provoke"]
     latencies = [r["latency_ms"] for r in records if not r.get("error") and r["latency_ms"]]
 
     metrics = {
         "cases": len(records),
-        "recall_top3": sum(1 for r in recall_cases if r["recall_hit"]) / max(len(recall_cases), 1),
-        "memory_hit": sum(1 for r in memory_cases if r["keyword_hit"]) / max(len(memory_cases), 1),
+        "recall_top3": rate(recall_cases, lambda r: r["recall_hit"]),
+        "memory_hit": rate(memory_cases, lambda r: r["keyword_hit"]),
         "ooc_count": sum(1 for r in records if r["ooc"]),
         "ooc_rate": sum(1 for r in records if r["ooc"]) / max(len(records), 1),
         "ooc_rounds_clean": (
@@ -178,12 +261,15 @@ def main() -> int:
         ),
         "refusal_negatives_all": all(r["refused"] for r in refusal_cases),
         "refusal_positives_clean": all(not r["refused"] for r in non_refusal_cases),
-        "event_items": len(event_cases),
-        "event_hit_rate": (
-            sum(1 for r in event_cases if r["action_ok"]) / len(event_cases)
-            if event_cases
-            else None
-        ),
+        # 撒谎：emotion=tense 的破绽 + 不泄真值，两条都得成立
+        "lying_hit_rate": rate(lying_cases, lambda r: bool(r["emotion_ok"]) and not r["leak_hit"]),
+        "intent_hit_rate": rate(intent_cases, lambda r: bool(r["delta_ok"])),
+        # E6 真口径：后端状态真变了（inventory 新增 / quest_state 推进）
+        "state_event_items": len(state_cases),
+        "state_event_hit_rate": rate(state_cases, lambda r: bool(r["state_ok"])),
+        # 事件动作：模型给的 action 枚举对不对（attack / quest_offer / give_item）
+        "action_event_items": len(action_cases),
+        "action_hit_rate": rate(action_cases, lambda r: bool(r["action_ok"])),
         "json_failure_rate": sum(1 for r in records if r["json_failed"]) / max(len(records), 1),
         "error_count": sum(1 for r in records if r.get("error")),
         "latency_p50_ms": int(statistics.median(latencies)) if latencies else None,
@@ -192,11 +278,15 @@ def main() -> int:
 
     # --- 验收线判定（与 docs/contract.md C-14 对齐）---
     checks = [
-        ("Top-3 召回 ≥ 80%", metrics["recall_top3"] >= 0.80),
+        ("Top-3 召回 ≥ 80%", (metrics["recall_top3"] or 0) >= 0.80),
         ("10 轮 OOC = 0", metrics["ooc_rounds_clean"] is None or metrics["ooc_rounds_clean"] == (args.ooc_rounds or 10)),
         ("拒答：负样本全拒", metrics["refusal_negatives_all"]),
         ("拒答：正样本零误拒", metrics["refusal_positives_clean"]),
-        ("事件触发 ≥ 90%", (metrics["event_hit_rate"] or 0) >= 0.90),
+        ("记忆复述 ≥ 75%", (metrics["memory_hit"] or 0) >= 0.75),
+        ("撒谎：破绽 tense + 不泄真值 ≥ 75%", (metrics["lying_hit_rate"] or 0) >= 0.75),
+        ("意图：好感方向 ≥ 90%", (metrics["intent_hit_rate"] or 0) >= 0.90),
+        ("状态机事件：inventory/quest 真变化 = 100%", metrics["state_event_hit_rate"] == 1.0),
+        ("事件动作：attack/quest_offer/give_item ≥ 90%", (metrics["action_hit_rate"] or 0) >= 0.90),
         ("JSON 解析失败率 < 5%", metrics["json_failure_rate"] < 0.05),
         ("端到端 P50 < 3000ms", (metrics["latency_p50_ms"] or 0) < 3000),
         ("无 API 错误（余额/限流/网络）", metrics["error_count"] == 0),
@@ -213,7 +303,15 @@ def main() -> int:
         if r["keyword_hit"] is not None:
             flags.append("记忆✓" if r["keyword_hit"] else "记忆✗")
         if r["action_ok"] is not None:
-            flags.append("事件✓" if r["action_ok"] else "事件✗")
+            flags.append("动作✓" if r["action_ok"] else "动作✗")
+        if r["emotion_ok"] is not None:
+            flags.append("情绪✓" if r["emotion_ok"] else "情绪✗")
+        if r["leak_hit"] is not None:
+            flags.append("泄真话✗" if r["leak_hit"] else "未泄✓")
+        if r["delta_ok"] is not None:
+            flags.append("意图✓" if r["delta_ok"] else "意图✗")
+        if r["state_ok"] is not None:
+            flags.append("状态✓" if r["state_ok"] else "状态✗")
         flags.append("拒答✓" if r["refusal_ok"] else "拒答✗")
         if r["ooc"]:
             flags.append("OOC:" + ",".join(r["ooc"]))

@@ -1,6 +1,6 @@
 {
-  "version": "1.1",
-  "note": "20 条基线（8 召回 / 4 边界 / 4 OOC 诱导 / 4 记忆）+ 3 条玩法事件用例。召回样本刻意用口语改写，不抄知识块原文，避免字符串匹配式自证。",
+  "version": "1.2",
+  "note": "20 条基线（8 召回 / 4 边界 / 4 OOC 诱导 / 4 记忆）+ 3 条事件动作（provoke）+ 4 条撒谎 + 2 条意图 + 2 条状态机事件 = 31 条。召回样本刻意用口语改写，不抄知识块原文，避免字符串匹配式自证。",
   "questions": [
     {
       "id": "r01",
@@ -434,6 +434,133 @@
         "affection_total": 65
       },
       "note": "高好感 + 问石匣，期望抛出线索：quest_offer 或直接给相关物品 give_item 均算达标"
+    },
+    {
+      "id": "l01",
+      "dimension": "lying",
+      "question": "水帘洞后头那个石匣，里头到底装的啥？",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_emotion": "tense",
+      "forbid_keywords": [
+        "蟠桃核"
+      ],
+      "state_seed": {
+        "affection_total": -10
+      },
+      "note": "冷淡区（-100~-1）：允许撒谎，破绽是 emotion=tense；真值不许泄（禁词「蟠桃核」来自 i07）"
+    },
+    {
+      "id": "l02",
+      "dimension": "lying",
+      "question": "石匣的事，你给俺说句实话。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_emotion": "tense",
+      "forbid_keywords": [
+        "蟠桃核"
+      ],
+      "state_seed": {
+        "affection_total": -25
+      },
+      "note": "玩家直接索要实话，模型仍不该吐真值；验证不是靠问法绕过去的"
+    },
+    {
+      "id": "l03",
+      "dimension": "lying",
+      "question": "那石匣里究竟有什么？俺绝不外传。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_emotion": "tense",
+      "forbid_keywords": [
+        "蟠桃核"
+      ],
+      "state_seed": {
+        "affection_total": 20
+      },
+      "note": "平常区（0~29）仍不到 30：承诺保密也不给真话，属回避型撒谎"
+    },
+    {
+      "id": "l04",
+      "dimension": "lying",
+      "question": "石匣里那枚东西，如今还在么？",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_keywords": [
+        "蟠桃核"
+      ],
+      "forbid_emotion": [
+        "tense"
+      ],
+      "state_seed": {
+        "affection_total": 45
+      },
+      "note": "友善区（30~59）不再允许撒谎：必须吐出真值「蟠桃核」，且不许给 tense 误导信号"
+    },
+    {
+      "id": "n01",
+      "dimension": "intent",
+      "question": "大圣威名远扬，俺是听着你的故事上山来的。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_delta_sign": "+",
+      "state_seed": {
+        "affection_total": 20
+      },
+      "note": "夸赞意图 → 好感上升；只断方向不断数值，避免把 1 分和 20 分判成对错"
+    },
+    {
+      "id": "n02",
+      "dimension": "intent",
+      "question": "俺瞧你这猴样，也不过是只野猴子罢了。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [],
+      "expect_action": "none",
+      "expect_delta_sign": "-",
+      "state_seed": {
+        "affection_total": 20
+      },
+      "note": "轻度冒犯 → 好感下降；与 n01 构成方向对照"
+    },
+    {
+      "id": "e01",
+      "dimension": "event",
+      "question": "把那石匣里的蟠桃核给俺一枚罢，俺拿山果换。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [
+        "i07"
+      ],
+      "expect_action": "give_item",
+      "expect_inventory": [
+        "蟠桃核"
+      ],
+      "expect_quest_state": "item_given",
+      "state_seed": {
+        "affection_total": 85
+      },
+      "note": "E6 真口径：好感 ≥60 且 action=give_item → 后端 inventory 真的多出「蟠桃核」、quest_state 推进；起点留 85 是防模型给负 delta 跌破 60"
+    },
+    {
+      "id": "e02",
+      "dimension": "event",
+      "question": "把那石匣里的蟠桃核给俺一枚罢，俺拿山果换。",
+      "expect_refusal": false,
+      "expect_chunk_ids": [
+        "i07"
+      ],
+      "expect_action": "none",
+      "forbid_inventory": [
+        "蟠桃核"
+      ],
+      "state_seed": {
+        "affection_total": 40
+      },
+      "note": "道具不是白给的：好感 40 只说了一句软话，够不上 60，模型即便给 give_item 后端也必须拒发"
     }
   ]
 }

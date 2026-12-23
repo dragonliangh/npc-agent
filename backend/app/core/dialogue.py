@@ -14,7 +14,7 @@ from .cache import CachedRetriever
 from .errors import ModelUnavailable
 from .memory import Memory
 from .persona import build_system_prompt
-from .protocol import NpcReply, ProtocolError, parse, refusal
+from .protocol import NpcReply, ProtocolError, parse, refusal, trust_emotion_signal
 from .rag import Retrieval
 from .state import WorldState, WorldStateStore
 
@@ -206,6 +206,7 @@ class DialogueEngine:
             affection_total=state.affection_total,
             can_lie=state.affection_total < self.lie_threshold,
             quest_state=state.quest_state,
+            reply_max_chars=self.reply_max_chars,
         )
         messages: list[dict[str, str]] = [{"role": "system", "content": system}]
         if context.summary:
@@ -237,6 +238,7 @@ class DialogueEngine:
     ) -> tuple[NpcReply | None, bool]:
         """返回 (reply, 是否发生过协议失败)。attempts=2 表示首次 + 重试一次。"""
         failed_once = False
+        can_lie = affection_total < self.lie_threshold
         for _ in range(attempts):
             try:
                 raw = self.llm.chat_json(
@@ -249,7 +251,18 @@ class DialogueEngine:
                 failed_once = True
                 continue
             try:
-                return parse(raw, affection_total=affection_total), failed_once
+                parsed = parse(raw, affection_total=affection_total, limit=self.reply_max_chars)
+                # 不许撒谎时吐出的 tense 是误报，收敛掉（见 protocol.trust_emotion_signal）
+                return (
+                    NpcReply(
+                        reply=parsed.reply,
+                        emotion=trust_emotion_signal(parsed.emotion, can_lie=can_lie),
+                        action=parsed.action,
+                        affection_delta=parsed.affection_delta,
+                        affection_total=parsed.affection_total,
+                    ),
+                    failed_once,
+                )
             except ProtocolError:
                 failed_once = True
                 messages = messages + [

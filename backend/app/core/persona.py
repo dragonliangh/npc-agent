@@ -27,6 +27,7 @@ def build_system_prompt(
     affection_total: int,
     can_lie: bool,
     quest_state: str,
+    reply_max_chars: int = 60,
 ) -> str:
     """拼装 system prompt。参数都是玩法状态，决定"能不能撒谎/能不能给线索"。"""
     self_ref = "、".join(card.get("self_reference", ["俺老孙"]))
@@ -45,9 +46,12 @@ def build_system_prompt(
 
     quest_block = ""
     if affection_total >= card.get("give_item_threshold", 60) and quest_state != "item_given":
+        # 写成"必须"而不是"可以"：亲密档（≥60）给道具是玩法规则，
+        # 不是模型自由裁量——否则"护短"人设会让它一直找借口不给（实测 aff=85 仍拒绝）。
         quest_block = (
-            "\n【可给出的东西】来客已得你信任，若他问到山里的旧物，"
-            "可以 action 用 give_item 把「蟠桃核」给他。\n"
+            "\n【已可给出的东西】来客与你的交情已到「亲密」一档。若他开口讨石匣里的"
+            "「蟠桃核」，你必须 action 用 give_item 交给他——好东西只给信得过的人，"
+            "这不是讨价还价的事。\n"
         )
 
     offer_block = ""
@@ -72,9 +76,11 @@ def build_system_prompt(
 【输出要求】
 1. 只输出一个 json 对象，不要 markdown 代码块，不要任何解释文字。
 2. 字段与取值：
-   - reply：你的话，中文，不超过 60 字，用「{self_ref}」自称，不用「我」。
+   - reply：你的话，中文，不超过 {reply_max_chars} 字，用「{self_ref}」自称，不用「我」。
    - emotion：neutral / happy / angry / tense / sad / fearful 之一。
    - action：none / attack / quest_offer / give_item / leave 之一。
    - affection_delta：-20 到 20 的整数，表示这句话让好感的变化。
-3. 例：{OUTPUT_EXAMPLE}
+3. emotion 是给玩家看的破绽：只有在你隐瞒、搪塞、言不由衷的时候才用 tense；
+   如实相告时用 neutral / happy / angry / sad 里最贴近的一个，别一律给 tense。
+4. 例：{OUTPUT_EXAMPLE}
 """

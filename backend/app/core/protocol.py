@@ -86,8 +86,25 @@ def extract_json_object(raw: str) -> dict[str, Any]:
     return data
 
 
-def parse(raw: str, *, affection_total: int) -> NpcReply:
-    """把模型输出变成 NpcReply。非法枚举值归一化，非法 reply 视为协议失败。"""
+def trust_emotion_signal(emotion: str, *, can_lie: bool) -> str:
+    """把 emotion 收敛成"可信的破绽信号"。
+
+    玩法前提（docs/gameplay.md §3）：tense = 可能在瞒你，玩家据此决定要不要追问。
+    但模型在"不该撒谎"的好感段也会因为警觉/惊讶吐 tense（实测 aff=45 答真话仍给 tense），
+    这时它是误报，会把玩家训练成"真话也不敢信"。所以：不许撒谎时出现的 tense 降级为 neutral，
+    让 tense 只在允许撒谎的区间出现，信号才单向可信。
+    """
+    if emotion == "tense" and not can_lie:
+        return "neutral"
+    return emotion
+
+
+def parse(raw: str, *, affection_total: int, limit: int = REPLY_MAX_CHARS) -> NpcReply:
+    """把模型输出变成 NpcReply。非法枚举值归一化，非法 reply 视为协议失败。
+
+    limit 由调用方注入（config.reply_max_chars），不再偷偷用模块常量，
+    否则改了配置也不生效——这条是 C-09 延迟约束的实际开关。
+    """
     data = extract_json_object(raw)
 
     reply = str(data.get("reply") or "").strip()
@@ -106,7 +123,7 @@ def parse(raw: str, *, affection_total: int) -> NpcReply:
     delta = max(-DELTA_CLAMP, min(DELTA_CLAMP, delta))
 
     return NpcReply(
-        reply=clip_reply(reply),
+        reply=clip_reply(reply, limit),
         emotion=emotion if emotion in EMOTIONS else "neutral",
         action=action if action in ACTIONS else "none",
         affection_delta=delta,

@@ -53,8 +53,12 @@ class Settings:
     summary_trigger_overflow: int = 2  # 超出窗口 2 轮才压一次，避免每轮都调摘要
 
     # --- 输出与延迟约束（P50 < 3s 的实现约束，见 contract C-09）---
-    reply_max_chars: int = 60
-    max_tokens: int = 256
+    # 回复字数直接决定解码时间：实测 60 字 P50 2950ms，45 字 P50 2466ms，
+    # 31 条用例质量无差异，故默认 45（可用 NPC_REPLY_MAX_CHARS 覆盖）。
+    reply_max_chars: int = 45
+    # reply 硬限 60 字 + 3 个枚举字段，实测输出 JSON 在 90 token 以内；
+    # 256 会白等模型"想写长"，压到 180 留余量又不拖延迟（见 docs/contract.md C-09）。
+    max_tokens: int = 180
     temperature: float = 0.0
 
     # --- 玩法参数（docs/gameplay.md）---
@@ -109,6 +113,10 @@ class Settings:
             s.embed_model = _env("EMBEDDING_MODEL", s.embed_model)
 
         s.top_k = int(_env("NPC_TOP_K", str(s.top_k)))
+        # 延迟开关：回复字数是解码时间的主导项（平台调度底噪实测 ~1.1s，
+        # 其余基本随输出长度线性增长），所以暴露成环境变量便于 A/B。
+        s.reply_max_chars = int(_env("NPC_REPLY_MAX_CHARS", str(s.reply_max_chars)))
+        s.max_tokens = int(_env("NPC_MAX_TOKENS", str(s.max_tokens)))
         if os.getenv("NPC_DATA_DIR"):
             s.data_dir = Path(os.environ["NPC_DATA_DIR"])
             s.db_path = s.data_dir / "npc_agent.db"

@@ -41,3 +41,4 @@
 {"chunk_id": "i04", "category": "item", "title": "人参果", "text": "人参果在万寿山五庄观，三千年一开花，三千年一结果，闻一闻活三百六十岁。", "npc_scope": ["sunwukong"]}
 {"chunk_id": "i05", "category": "item", "title": "芭蕉扇", "text": "芭蕉扇在铁扇公主手里，能扇灭火焰山的火，扇人一扇可飘八万四千里。", "npc_scope": ["sunwukong"]}
 {"chunk_id": "i06", "category": "item", "title": "九齿钉耙", "text": "九齿钉耙是猪八戒的兵器，原为太上老君所造，重五千零四十八斤。", "npc_scope": ["sunwukong"]}
+{"chunk_id": "i07", "category": "item", "title": "水帘洞石匣", "text": "水帘洞后头有个石匣，铁锁锁着，里头是俺老孙当年从蟠桃会上带回的一枚蟠桃核，能镇百毒。", "npc_scope": ["sunwukong"]}

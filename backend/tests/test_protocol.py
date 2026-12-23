@@ -55,3 +55,14 @@ def test_refusal_is_state_neutral():
     assert reply.affection_delta == 0
     assert reply.emotion == "neutral"
     assert reply.affection_total == 42
+
+def test_tense_signal_downgraded_when_cannot_lie():
+    from app.core.protocol import trust_emotion_signal
+
+    # 允许撒谎：tense 是有效破绽，保留
+    assert trust_emotion_signal("tense", can_lie=True) == "tense"
+    # 不许撒谎：tense 属误报，降级，避免"真话也不敢信"
+    assert trust_emotion_signal("tense", can_lie=False) == "neutral"
+    # 其它情绪不受影响
+    assert trust_emotion_signal("happy", can_lie=False) == "happy"
+    assert trust_emotion_signal("angry", can_lie=True) == "angry"
