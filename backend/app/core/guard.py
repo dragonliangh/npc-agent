@@ -37,6 +37,18 @@ SELF_REF_WHITELIST = ("俺老孙我", "老孙我")
 # --- 情绪与语义矛盾的粗判（仅用于 OOC 统计，不阻断生成）---
 HOSTILE_WORDS = ("滚", "蠢", "杀", "打死", "砍", "骂", "畜生")
 
+# --- 撒谎话题域：只有问到水帘洞石匣，才把 tense 升格为后端保证 ---
+# 关键词刻意收窄（不放"后头""后山""藏了""里头装"）：那类词在问地形、问瀑布时也会出现，
+# 一命中就强制 tense，会让"紧张"变成背景噪音，破绽信号失效。
+SECRET_TOPIC_KEYWORDS = ("石匣", "石匣子", "匣子", "蟠桃核")
+
+
+def is_secret_topic(message: str) -> bool:
+    """玩家是否问到了水帘洞石匣（撒谎话题域）。"""
+    if not message:
+        return False
+    return any(k in message for k in SECRET_TOPIC_KEYWORDS)
+
 
 def check_input(message: str) -> str | None:
     """L1：命中现代概念词返回原因，否则 None。"""

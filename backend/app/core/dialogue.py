@@ -119,7 +119,15 @@ class DialogueEngine:
         context = self.memory.build_context(session_id, npc_id)
         messages = self._build_messages(state, retrieval, context, message)
 
-        reply, protocol_failed = self._generate(messages, state.affection_total)
+        # 撒谎破绽从"模型自觉"升格为后端保证：低好感（旧值判定）+ 问石匣 → 必给 tense。
+        # 用 apply 之前的好感，和 _build_messages 里的 can_lie 同源，避免"这一轮该不该撒谎"
+        # 在 prompt 与 emotion 之间各算一套。
+        can_lie = state.affection_total < self.lie_threshold
+        force_tense = can_lie and guard.is_secret_topic(message)
+
+        reply, protocol_failed = self._generate(
+            messages, state.affection_total, force_tense=force_tense
+        )
         if reply is None:
             # 协议两次都失败：给降级话术，不把裸 JSON 抛给客户端（红线）
             return self._finish_refusal(
@@ -142,7 +150,9 @@ class DialogueEngine:
             stricter = messages + [
                 {"role": "user", "content": "重说一遍：只用俺老孙的口吻，只谈西游世界，只输出 json。"}
             ]
-            retried, _ = self._generate(stricter, state.affection_total, attempts=1)
+            retried, _ = self._generate(
+                stricter, state.affection_total, attempts=1, force_tense=force_tense
+            )
             if retried is None or guard.check_output(retried.reply):
                 return self._finish_refusal(
                     session_id,
@@ -235,6 +245,7 @@ class DialogueEngine:
         affection_total: int,
         *,
         attempts: int = 2,
+        force_tense: bool = False,
     ) -> tuple[NpcReply | None, bool]:
         """返回 (reply, 是否发生过协议失败)。attempts=2 表示首次 + 重试一次。"""
         failed_once = False
@@ -252,11 +263,15 @@ class DialogueEngine:
                 continue
             try:
                 parsed = parse(raw, affection_total=affection_total, limit=self.reply_max_chars)
-                # 不许撒谎时吐出的 tense 是误报，收敛掉（见 protocol.trust_emotion_signal）
+                # 顺序要紧：先做"不许撒谎时 tense 误报"的收敛，再做强制的正向覆盖。
+                # 两者互斥（force_tense 只在 can_lie 为真时成立），顺序不会打架。
+                emotion = trust_emotion_signal(parsed.emotion, can_lie=can_lie)
+                if force_tense:
+                    emotion = "tense"
                 return (
                     NpcReply(
                         reply=parsed.reply,
-                        emotion=trust_emotion_signal(parsed.emotion, can_lie=can_lie),
+                        emotion=emotion,
                         action=parsed.action,
                         affection_delta=parsed.affection_delta,
                         affection_total=parsed.affection_total,

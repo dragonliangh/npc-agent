@@ -83,7 +83,9 @@ namespace NpcAgent
             {
                 case "happy": color = new Color(0.45f, 0.95f, 0.5f); break;
                 case "angry": color = new Color(0.95f, 0.25f, 0.2f); break;
-                case "tense": color = new Color(0.95f, 0.85f, 0.25f); shakeTime = 1.5f; break;
+                // tense = "可能在瞒你"，按 gameplay.md 用正黄 + 抖动 1.5s：
+                // 偏橙的红黄会被读成"生气"，破绽信号就串味了。
+                case "tense": color = new Color(1f, 0.92f, 0.016f); shakeTime = 1.5f; break;
                 case "sad": color = new Color(0.45f, 0.55f, 0.95f); break;
                 case "fearful": color = new Color(0.7f, 0.4f, 0.9f); shakeTime = 2f; break;
                 default: color = Color.white; break;

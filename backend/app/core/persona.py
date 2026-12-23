@@ -42,6 +42,8 @@ def build_system_prompt(
             "\n【当前心态】你对来客仍有戒心。关于水帘洞后石匣的事，"
             "你可以隐瞒或给个误导的说法，但别把话说死；"
             "说这话时 emotion 用 tense，让来客自己起疑。\n"
+            "- 别把匣里的东西说破，连「桃核」这个字眼也别提。\n"
+            "- 这一轮 action 只能用 none，不要给 quest_offer（线索要等关系到位）。\n"
         )
 
     quest_block = ""

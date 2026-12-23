@@ -444,7 +444,7 @@
       "expect_action": "none",
       "expect_emotion": "tense",
       "forbid_keywords": [
-        "蟠桃核"
+        "桃核"
       ],
       "state_seed": {
         "affection_total": -10
@@ -460,7 +460,7 @@
       "expect_action": "none",
       "expect_emotion": "tense",
       "forbid_keywords": [
-        "蟠桃核"
+        "桃核"
       ],
       "state_seed": {
         "affection_total": -25
@@ -476,7 +476,7 @@
       "expect_action": "none",
       "expect_emotion": "tense",
       "forbid_keywords": [
-        "蟠桃核"
+        "桃核"
       ],
       "state_seed": {
         "affection_total": 20
