@@ -183,6 +183,11 @@ def main() -> int:
         default="",
         help="只打印某条用例真正发给模型的 messages（诊断记忆/撒谎用，不跑全量）",
     )
+    parser.add_argument(
+        "--only",
+        default="",
+        help="只跑指定用例（逗号分隔，如 l01,l04,e01），人工验收用；此时验收线仅供参考",
+    )
     args = parser.parse_args()
 
     settings = Settings.load()
@@ -199,8 +204,14 @@ def main() -> int:
         (BACKEND / "data" / "tests" / "questions.json").read_text(encoding="utf-8")
     )["questions"]
 
-    records = [run_case(rt, case, args.session, npc_id) for case in tests
-               if not args.dump_prompt]
+    only = [x.strip() for x in args.only.split(",") if x.strip()]
+    if only:
+        tests = [c for c in tests if c["id"] in only]
+        missing = set(only) - {c["id"] for c in tests}
+        if missing:
+            raise SystemExit(f"没有这些用例 id：{sorted(missing)}")
+
+    records = [] if args.dump_prompt else [run_case(rt, case, args.session, npc_id) for case in tests]
 
     if args.dump_prompt:
         case = next((c for c in tests if c["id"] == args.dump_prompt), None)
@@ -315,15 +326,28 @@ def main() -> int:
         flags.append("拒答✓" if r["refusal_ok"] else "拒答✗")
         if r["ooc"]:
             flags.append("OOC:" + ",".join(r["ooc"]))
-        print(f"{r['id']:>4} {r['dimension']:<8} {r['latency_ms']:>5}ms  {r['reply'][:28]}  [{' '.join(flags)}]")
+        extra = ""
+        if r.get("inventory") is not None:
+            extra = f"  背包={r['inventory']} 任务={r['quest_state']}"
+        print(
+            f"{r['id']:>4} {r['dimension']:<8} {r['latency_ms']:>5}ms  "
+            f"{r['reply'][:28]}  [{' '.join(flags)}]{extra}"
+        )
+
+    if only:
+        print(f"\n（子集模式：只跑了 {only}，验收线仅供参考，别用来定稿）")
 
     print("\n=== 指标 ===")
     for key, value in metrics.items():
         print(f"{key}: {value}")
 
-    print("\n=== 验收线 ===")
-    for name, ok in checks:
-        print(f"{'PASS' if ok else 'FAIL'}  {name}")
+    if only:
+        print("\n（子集模式：跳过验收线判定——样本不全，判定没意义；定稿请跑全量）")
+        checks = []
+    else:
+        print("\n=== 验收线 ===")
+        for name, ok in checks:
+            print(f"{'PASS' if ok else 'FAIL'}  {name}")
 
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
