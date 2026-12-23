@@ -217,3 +217,4 @@ docs/           P0-summary / contract / design / gameplay
 - `docs/contract.md` — 契约条目、判定方式、异常场景表、验收线
 - `docs/design.md` — 模块划分、数据结构、四处取舍与被放弃的替代方案
 - `docs/gameplay.md` — 好感分段、任务链、撒谎机制、emotion 的玩法语义
+- `docs/demo-day.md` — 演示当天操作卡（探针/冒烟/起服务/Unity/5 步走位/兜底演示），一次性 checklist
