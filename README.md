@@ -35,6 +35,8 @@ python -m venv .venv
 
 之后所有命令都用 `.\.venv\Scripts\python.exe`，或先 `.\.venv\Scripts\Activate.ps1` 激活。
 
+演示前先跑一次探针（`check_provider.py` 会顺带报单次往返耗时）：**单次 > 3s 说明当天平台在排队**，就把演示轮次收紧——P50 距验收线只有约 170ms 余量，长尾能到 2 倍。
+
 ```bash
 cd backend
 copy .env.example .env          # 最少填一把 SILICONFLOW_API_KEY（见 2.0）
