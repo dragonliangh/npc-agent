@@ -80,6 +80,7 @@
 
 ## 五、已知坑
 
+- **`Packages/manifest.json` 里的 `com.unity.modules.infinity` 是团结引擎专有的**（首次打开时它自己加进来的）。换成标准 Unity 2022.3 LTS 打开前，先删掉这一行，否则包管理器会报该包不可用。
 - **不要用 URP 模板**：`NpcController` 换色走 `material.color`（Standard shader 的 `_Color`），URP Lit 用 `_BaseColor`，会变粉且换色失效。工程已按 Built-in 配置。
 - **JsonUtility 不支持 Dictionary**：后端 affection 已扁平化成 `affection_total`，别在后端加 map 字段。
 - **UnityWebRequest 不支持流式**：MVP 走非流式；真要流式需 `DownloadHandlerScript`，属 P2。
