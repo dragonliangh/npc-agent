@@ -223,11 +223,14 @@ namespace NpcAgent.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280f, 720f);
 
-            var ui = new GameObject("DialogueUI");
+            // DialogueUI 必须挂在 Canvas 底下：面板是它的子物体，
+            // 反过来把面板挂在 Canvas 上、DialogueUI 放根节点，接线时 Find("Panel") 就找不到（曾 NRE 在此）
+            var ui = new GameObject("DialogueUI", typeof(RectTransform));
+            ui.transform.SetParent(canvasGo.transform, false);
             ui.AddComponent<DialogueUI>();
 
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(canvasGo.transform, false);
+            panel.transform.SetParent(ui.transform, false);
             var panelRect = panel.GetComponent<RectTransform>();
             panelRect.anchorMin = new Vector2(0.04f, 0.04f);
             panelRect.anchorMax = new Vector2(0.96f, 0.34f);
@@ -368,3 +371,4 @@ namespace NpcAgent.EditorTools
         }
     }
 }
+#endif
