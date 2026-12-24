@@ -35,6 +35,12 @@ unity/**/*.csproj
 unity/**/*.sln
 # 批处理编译/生成场景的日志（每次重跑都会覆盖）
 unity_build.log
+unity_verify.log
+# 团结编辑器的 Codely 助手痕迹：manifest.json 指向 .codely-cli/，这两样都不入库
+unity/**/.codely-cli/
+unity/**/.codelyignore
+# 该文件是 Codely/包管理器会话产生的 UI 偏好，标准 Unity 会自行生成
+unity/**/ProjectSettings/PackageManagerSettings.asset
 
 # --- 个人材料：面试/简历/笔记一律不入库 ---
 interview/

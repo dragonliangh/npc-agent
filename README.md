@@ -193,7 +193,7 @@ docs/           P0-summary / contract / design / gameplay
 3. **`tense` 是后端后置覆盖，不是模型自发。** `_generate` 里先 `trust_emotion_signal` 把"不许撒谎段"的误报收敛成 `neutral`，再对 `force_tense` 场景正向覆盖成 `tense`——两个动作互斥、顺序不能反（反了就是把该紧张的收敛掉了）。`docs/design.md` 的"信号可靠性"还停在"反向靠 prompt、正向靠统计"，代码已多一条硬保证；设计文档未同步（按约定本轮不动文档）。
 4. **低好感轮的 `quest_offer` 是 prompt 软禁止**（`lie_block` 加了一句"本轮 action 只能用 none"），后端没有加好感门槛。若模型违反，会把 `quest_state` 从 `idle` 占位成 `clue_offered`。未观察到，列为观察项。
 5. **话题词「桃核」是条件命中。** `SECRET_TOPIC_KEYWORDS` 为 石匣 / 石匣子 / 匣子 / 蟠桃核；另有一条兜底：「桃核」单独出现也算，但同句带 蟠桃园 / 蟠桃树 / 蟠桃会 / 桃树 / 园子 / 树上 / 开花 / 结果 时按"问果树"处理、不强制 `tense`。这是"换个说法绕不过后端"和"别让紧张变成噪音"的折中，本质是白名单，没覆盖的新说法会漏。
-6. **Unity 侧只验证到「编译 + 场景生成」，没验证「人眼联调」。** 已在团结引擎 2022.3.62t20 上用 `-batchmode -executeMethod GreyboxBuilder.BuildForBatch` 跑通：6 个脚本零编译错误、生成 `Assets/Scenes/Greybox.unity`、10 个引用字段的文件 ID 全部非空。仍没做的是在编辑器里 Play 一遍看实际观感（Cube 变色/抖动/追击手感、中文字体渲染、输入焦点）——这一层只有人眼能验。
+6. **Unity 侧验证到「编译 + 场景生成 + 表现层映射」，没做「人眼联调」。** 团结引擎 2022.3.62t20 上 `-batchmode` 跑通三件事：① 6 个脚本零编译错误、生成 `Assets/Scenes/Greybox.unity`、10 个引用字段文件 ID 全部非空；② 把后端**真实响应**（三条 `/chat` 结果导出成 `unity_verify_payloads/*.json`）喂给 `ApplyReply`，`Assets/Editor/GreyboxVerify.cs` 断言 23 项全 PASS——情绪→材质 RGB（正黄/绿/红）、`tense` 抖动计时、`attack` 进追击、`give_item` 追加"你得到：蟠桃核"、气泡台词与载荷逐字相等，退出码 0；③ UI 引用与双向引用全部非空。**仍没做的是在编辑器里 Play 看观感**（抖动手感、中文字体渲染、输入焦点、面板遮挡）——本机核显申请不到 880×391 的 RenderTexture（`D3D11 error 0x8007000E`），Game 视图渲染不可用，这一层只能换机器验。另有一条测试期差异需知情：`GreyboxVerify` 在 Edit 模式下必须手工注入 `bodyRenderer`（`Awake` 不执行），运行时无此问题。
 7. **P50 看中位，不看单点。** 平台共享额度有排队长尾：本轮 max 5.99s，上一轮全量出现过单点 19.4s，都是排队不是代码变慢；验收线仍是 P50 < 3000ms，**没有放宽**。
 
 ## 5. 简历措辞（诚实版）

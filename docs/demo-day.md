@@ -11,7 +11,7 @@
 - [ ] `backend/data/calibration.json` 存在（没有则 L2 阈值不生效，会显式降级并告警）
 - [ ] 知识库已入库：`.\.venv\Scripts\python.exe scripts\ingest.py --dry-run` → **读到 44 条**
 - [ ] **编辑器与许可就绪**：本机 `D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe`（团结引擎 2022.3.62t20，Built-in 管线），个人版许可已激活（未激活会直接 `No valid Unity Editor license found`）
-  —— 6 个 C# 脚本已于 2026-12-23 批处理编译通过、`Assets/Scenes/Greybox.unity` 已生成入库；**还没验的是编辑器里 Play 的人眼联调**，留 10 分钟
+  —— 6 个 C# 脚本已于 2026-12-23 批处理编译通过、`Assets/Scenes/Greybox.unity` 已生成入库、`③ 自检` 23 项全 PASS（真实后端载荷）；**还没验的是编辑器里 Play 的人眼观感**，留 10 分钟。许可到期日 2026-12-29，过期需重新激活
 
 ## T-30min：探针（判断当天平台状态）
 
@@ -57,7 +57,10 @@ Invoke-RestMethod http://127.0.0.1:8000/state/demo    # 期望 affection_total=0
 5. 打开 **`Assets/Scenes/Greybox.unity`**（已入库，直接就是搭好的场景）；想重建再走菜单 **`NPC Agent` → `① 生成灰盒场景`**，它会把 10 个引用全部重新赋好
 6. 选中挂 `NpcApiClient` 的物体，核对三个字段：`baseUrl = http://127.0.0.1:8000`、`sessionId = demo`、`npcId = sunwukong`（**没有** mode/httpBaseUrl/resetOnStart 这类字段，不要找）
 7. 可选：菜单 **`NPC Agent` → `② 检查后端连通`**，会直接打开 `http://127.0.0.1:8000/docs`
-8. Play：**WASD** 移动、走近按 **E** 开对话、**Esc** 关面板；**发消息要点「说」按钮**（代码没接回车键）
+8. **上台前先跑自检**（30 秒，不靠眼睛）：菜单 **`NPC Agent` → `③ 自检：情绪与表现映射`**，弹窗应显示「23 项全部通过」。它验的是真实后端载荷 → 材质色/抖动/追击/道具文案，能在人眼之前把"接线断了"这类问题挡掉；命令行版本见 `unity/NpcAgent/README.md` 的「代码级自检」。
+9. Play：**WASD** 移动、走近按 **E** 开对话、**Esc** 关面板；**发消息要点「说」按钮**（代码没接回车键）
+
+> 若 Play 后 Console 报 `D3D11: Failed to create RenderTexture ... 0x8007000E`、Game 视图发黑：这是演示机显存不够，不是工程问题——先试把 Game 视图降到 640×360，仍不行就**只用自检 + 后端 JSON 讲叙事**（下面的兜底演示）。
 
 > 编译失败 / 场景生成失败 → 立刻走下面的「兜底演示」，**不要现场调 C#**。
 
@@ -103,5 +106,5 @@ Invoke-RestMethod http://127.0.0.1:8000/state/demo
 ## 演示后（当天收尾）
 
 - [ ] `.\.venv\Scripts\python.exe scripts\eval_all.py --ooc-rounds 10` 全量；数字有变则同步 README §4 与 `docs/contract.md` C-14（只改实测记录区，规格表不动）
-- [ ] 更新 README §4.1 第 6 条：Unity 到底跑通没有（跑通就删掉"从未编译验证"，跑不通就写明失败原因）
+- [ ] 更新 README §4.1 第 6 条：Unity 记录的"验证程度"要按**当天实际情况**改——本次已到"编译 + 场景生成 + 23 项代码级自检全 PASS"，没做的是人眼 Play 观感；现场若真在别的机器 Play 过，再把观感补上
 - [ ] 现场若临时改过 prompt / 阈值，走 `docs/contract.md` C-15 变更记录

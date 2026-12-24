@@ -72,6 +72,22 @@
  "affection_delta":-10,"affection_total":-10,"retrieval_max_score":0.6478,"latency_ms":2932}
 ```
 
+### 代码级自检（不靠肉眼）
+
+显卡弱到申请不到 RenderTexture 时（本机 `D3D11 error 0x8007000E`，Game 视图全黑/糊），Play 起来也看不出东西。这时走自检——它跑的是同一套 `ApplyReply` 代码路径，但读回材质 RGB 和私有字段：
+
+```powershell
+# 先确保 backend/uvicorn 在跑，并与 unity_verify_payloads/ 里的载荷同源
+& 'D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe' -batchmode -quit `
+  -projectPath 'D:\python\npc-agent\unity\NpcAgent' `
+  -executeMethod NpcAgent.EditorTools.GreyboxVerify.RunVerify `
+  -logFile 'D:\python\npc-agent\unity_verify.log'
+```
+
+编辑器里也可以点菜单 **NPC Agent → ③ 自检：情绪与表现映射**。23 项断言，退出码 0 = 全通过、2 = 有不通过；断言范围是情绪→材质色、`tense` 抖动计时、`attack` 进追击、`give_item` 追加道具文案、气泡台词与载荷逐字相等、10 个引用字段非空、双向引用非空。
+
+载荷 `unity_verify_payloads/payload_{tense,happy,angry}.json` 是后端真实 `/chat` 响应的原样导出；缺文件时会回落到内置构造值（映射仍可验，但不代表真实 JSON 能过 `JsonUtility`），日志里会告警。
+
 ## 四、演示脚本（30 秒视频用）
 
 1. 问「水帘洞在哪儿」→ 得到线索（好感升）
@@ -87,3 +103,6 @@
 - **中文字体**：生成脚本优先用系统「微软雅黑」，取不到才退回内置 `LegacyRuntime.ttf`；若中文仍显示方块，手动给 Text 换成系统字体。
 - **场景显示 "No cameras rendering"**：说明 Main Camera 被删了，重跑「① 生成灰盒场景」。
 - **点按钮没反应**：多半是 EventSystem 丢了，同上重跑。
+- **`GreyboxVerify` 在 Edit 模式下要手工注入 `bodyRenderer`**：`MonoBehaviour.Awake` 只在 Play 时执行，批处理打开场景拿到的 `bodyRenderer` 是 null，`ApplyEmotion` 会因空引用保护直接跳过、颜色断言全部读到初始材质。脚本里已用反射注入一次（等价 Awake 那一句 `GetComponent<Renderer>()`），运行时无此问题——自己写类似的 EditMode 断言时记得同样处理。
+- **团结编辑器的 Codely 助手会往 `Packages/manifest.json` 加两行**（`cn.tuanjie.ai.generators` 指向 `.codely-cli/`、`cn.tuanjie.codely.bridge`）。这两样都进了 `.gitignore`，**别提交**——`file:` 路径在本机之外不存在，别人 clone 后包管理器直接报错。开过编辑器 `git status` 会脏，`git checkout -- unity/NpcAgent/Packages/` 即可。
+- **弱显卡跑不了 Game 视图**：`D3D11: Failed to create RenderTexture ... 0x8007000E`（`E_OUTOFMEMORY`）是显存申请失败，不是工程问题。要么换独显机器，要么把 Game 视图降到 640×360 / 关抗锯齿试，要么直接走上面的代码级自检。
