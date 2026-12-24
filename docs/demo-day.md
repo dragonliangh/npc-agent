@@ -11,7 +11,7 @@
 - [ ] `backend/data/calibration.json` 存在（没有则 L2 阈值不生效，会显式降级并告警）
 - [ ] 知识库已入库：`.\.venv\Scripts\python.exe scripts\ingest.py --dry-run` → **读到 44 条**
 - [ ] **编辑器与许可就绪**：本机 `D:\Tuanjie\2022.3.62t20\Editor\Tuanjie.exe`（团结引擎 2022.3.62t20，Built-in 管线），个人版许可已激活（未激活会直接 `No valid Unity Editor license found`）
-  —— 6 个 C# 脚本已于 2026-12-23 批处理编译通过、`Assets/Scenes/Greybox.unity` 已生成入库、`③ 自检` 23 项全 PASS（真实后端载荷）；**还没验的是编辑器里 Play 的人眼观感**，留 10 分钟。许可到期日 2026-12-29，过期需重新激活
+  —— 6 个 C# 脚本已于 2026-12-23 批处理编译通过、`Assets/Scenes/Greybox.unity` 已生成入库、`③ 自检` 23 项全 PASS（真实后端载荷）；2026-12-24 真进 Play 看过一次，据肉眼结果修掉了 4 个布局缺陷（面板 92×30、好感行越界、玩家被面板压住、玩家挡住 NPC），场景已重建。**改完后的完整 Play 走位观感仍没复检**，留 10 分钟。许可到期日 2026-12-29，过期需重新激活
 
 ## T-30min：探针（判断当天平台状态）
 

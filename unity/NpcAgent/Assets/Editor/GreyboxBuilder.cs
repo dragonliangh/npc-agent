@@ -130,8 +130,10 @@ namespace NpcAgent.EditorTools
             go.tag = "MainCamera";
             var cam = go.AddComponent<Camera>();
             go.AddComponent<AudioListener>();
-            go.transform.position = new Vector3(0f, 7f, -10f);
-            go.transform.LookAt(new Vector3(0f, 1f, -1f));
+            // 抬到 4.2m、退到 -11.5m，让位于 -5.5 的玩家胶囊落在屏幕 2/3 处，
+            // 不会被底部对话面板压住（原 7m/-10m 俯角太陡，玩家整个人藏在面板后面）
+            go.transform.position = new Vector3(0f, 4.2f, -11.5f);
+            go.transform.LookAt(new Vector3(0f, 1.6f, -1.5f));
             cam.fieldOfView = 55f;
             cam.backgroundColor = new Color(0.55f, 0.68f, 0.82f);
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -152,7 +154,8 @@ namespace NpcAgent.EditorTools
             var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "Player";
             go.tag = "Player";
-            go.transform.position = new Vector3(0f, 1.1f, -6f);
+            // 往左错开 1.8m：和 NPC 同在 x=0 时，第三人称视角下玩家胶囊正好把孙悟空整个挡住
+            go.transform.position = new Vector3(-1.8f, 1.1f, -5.2f);
             Object.DestroyImmediate(go.GetComponent<CapsuleCollider>()); // 交给 CharacterController
             go.AddComponent<CharacterController>();
             go.AddComponent<PlayerController>();
@@ -184,7 +187,9 @@ namespace NpcAgent.EditorTools
             root.transform.localScale = new Vector3(0.01f, 0.01f, 0.01f);
 
             var rect = root.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(420f, 150f);
+            // 世界空间气泡：localScale 0.01，所以 420x150 等于 4.2m x 1.5m，比 1.5m 高的猴子还宽一倍，
+            // 挡脸。收到 3.0m x 1.2m，字体同步降到 24。
+            rect.sizeDelta = new Vector2(300f, 120f);
 
             var bg = new GameObject("Bg", typeof(RectTransform), typeof(Image));
             bg.transform.SetParent(root.transform, false);
@@ -197,7 +202,7 @@ namespace NpcAgent.EditorTools
             Stretch(textRect, 10f);
             var text = textGo.GetComponent<Text>();
             text.font = UiFont();
-            text.fontSize = 26;
+            text.fontSize = 24;
             text.color = new Color(0.1f, 0.1f, 0.1f);
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -228,20 +233,25 @@ namespace NpcAgent.EditorTools
             var ui = new GameObject("DialogueUI", typeof(RectTransform));
             ui.transform.SetParent(canvasGo.transform, false);
             ui.AddComponent<DialogueUI>();
+            // DialogueUI 这一层必须铺满 Canvas：否则它的 RectTransform 还是默认 100x100，
+            // 下面 Panel 的 0.04~0.96 锚点就按 100px 算，面板会缩成 92x30 的一小块（人眼联调抓到）
+            Stretch(ui.GetComponent<RectTransform>());
 
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(ui.transform, false);
             var panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0.04f, 0.04f);
-            panelRect.anchorMax = new Vector2(0.96f, 0.34f);
+            // 只占底部 24%：再高就会把玩家胶囊一起盖住（原 0.34 时玩家整个藏在面板后）
+            panelRect.anchorMin = new Vector2(0.04f, 0.03f);
+            panelRect.anchorMax = new Vector2(0.96f, 0.27f);
             panelRect.offsetMin = Vector2.zero;
             panelRect.offsetMax = Vector2.zero;
             panel.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.10f, 0.88f);
 
-            var reply = MakeText(panel.transform, "Reply", new Vector2(0.02f, 0.34f), new Vector2(0.98f, 0.97f),
+            var reply = MakeText(panel.transform, "Reply", new Vector2(0.02f, 0.32f), new Vector2(0.98f, 0.76f),
                 "按 E 与孙悟空说话", 30, TextAnchor.UpperLeft, Color.white);
 
-            var affection = MakeText(panel.transform, "Affection", new Vector2(0.70f, 0.92f), new Vector2(0.99f, 1.02f),
+            // 好感行单独占顶部一条，且 anchorMax.y 不能超过 1——写 1.02 会跑到面板外被裁掉（同一次人眼联调抓到）
+            var affection = MakeText(panel.transform, "Affection", new Vector2(0.50f, 0.78f), new Vector2(0.98f, 0.98f),
                 "好感：--", 24, TextAnchor.MiddleRight, new Color(0.85f, 0.85f, 0.55f));
 
             // 输入框：InputField 必须有 textComponent 与 placeholder

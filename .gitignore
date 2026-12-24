@@ -36,6 +36,8 @@ unity/**/*.sln
 # 批处理编译/生成场景的日志（每次重跑都会覆盖）
 unity_build.log
 unity_verify.log
+# 人眼联调时编辑器自己的运行日志
+editor_play*.log
 # 团结编辑器的 Codely 助手痕迹：manifest.json 指向 .codely-cli/，这两样都不入库
 unity/**/.codely-cli/
 unity/**/.codelyignore
