@@ -53,5 +53,5 @@
 
 1. **测试集 20 → 23 条**：保留 8/4/4/4 基线，另加 3 条"玩法事件用例"。原因：事件触发率若没有样本，指标不可算。
 2. **阈值不预设 0.35**：改为标定脚本产出，`calibration.json` 未生成时拒答第二层显式降级（日志与 `/health` 可见），不静默放宽。
-3. **Unity 工程骨架已入库**：`unity/NpcAgent/` 是可直接打开的工程（`Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt`），`Assets/Editor/GreyboxBuilder.cs` 一键/首次打开自动生成灰盒场景，不提交 `Library/`、`Temp/`、`*.csproj`。**2026-12-23 起已在团结引擎 2022.3.62t20 上实测**：批处理编译通过、灰盒场景生成入库、`GreyboxVerify` 用真实后端载荷断言 23/23 PASS；2026-12-24 真进 Play 后又修掉 4 个布局缺陷。剩余未验证项只有「完整 Play 走位的观感复检」，卡在本机显存/内存不足（详见 README §4.1 第 6 条）。
+3. **Unity 工程骨架已入库**：`unity/NpcAgent/` 是可直接打开的工程（`Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt`），`Assets/Editor/GreyboxBuilder.cs` 一键/首次打开自动生成灰盒场景，不提交 `Library/`、`Temp/`、`*.csproj`。**2026-12-23 起已在团结引擎 2022.3.62t20 上实测**：批处理编译通过、灰盒场景生成入库、`GreyboxVerify` 用真实后端载荷断言 23/23 PASS；2026-12-24 真进 Play 后又修掉 4 个布局缺陷；**2026-12-25 完整 Play 走位人眼联调跑完**（走近 → E 开面板 → 三条真实响应逐条喂入：happy 变绿 / tense 变黄 / attack 变红且追击、气泡与面板台词、好感行同步），并修掉气泡朝向写反导致整块不可见的 bug。仍列为观察项的是「抖动幅度 <1px 肉眼不可见」与「进 Play 后 NPC 被重置成白色」（详见 README §4.1 第 6 条）。
 4. **测试集再扩到 31 条**（2026-12-23）：20 基线 + 3 事件动作 + 4 撒谎 + 2 意图 + 2 状态机事件。原因：一句话卖点"会撒谎的 NPC"此前**一条用例都没覆盖**；且 E6 曾用 `action` 枚举冒充 `inventory` 变化（假阳性），现改为只看后端状态。
