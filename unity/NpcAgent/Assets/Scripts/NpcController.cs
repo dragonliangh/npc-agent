@@ -19,14 +19,24 @@ namespace NpcAgent
         public float chaseSpeed = 3.2f;
         public float stopDistance = 1.8f;
 
+        [Header("抖动（tense / fearful）")]
+        // 幅度单位是米。原来硬编码 0.01m，11m 视距下不到 1px，肉眼完全看不出（2026-12-25 人眼联调实测）。
+        public float shakeAmplitude = 0.15f;
+        public float shakeFrequency = 40f;
+
         Renderer bodyRenderer;
         bool hostile;
         string currentEmotion = "neutral";
         float shakeTime;
+        Vector3 shakeOffset;      // 上一帧施加的抖动偏移，下一帧先撤回，避免累加漂移
+        Color neutralColor = Color.white;   // 灰盒本色：neutral 时保持原色，不要刷成白
 
         void Awake()
         {
             bodyRenderer = GetComponent<Renderer>();
+            // 先记住建模时上的灰盒材质色。不进 Play 时孙悟空是棕色，一进 Play 就变白，
+            // 是因为 neutral 落到了 default 分支的 Color.white（2026-12-25 人眼联调发现）。
+            if (bodyRenderer != null) neutralColor = bodyRenderer.material.color;
             if (bubbleRoot != null) bubbleRoot.SetActive(false);
             ApplyEmotion("neutral");
         }
@@ -50,6 +60,11 @@ namespace NpcAgent
 
         void Update()
         {
+            // 先撤回上一帧的抖动偏移：追击要读 transform.position，
+            // 而抖动如果写成 += 会累加，NPC 会一点点偏出去。
+            transform.localPosition -= shakeOffset;
+            shakeOffset = Vector3.zero;
+
             if (hostile && player != null)
             {
                 Vector3 to = player.transform.position - transform.position;
@@ -61,11 +76,17 @@ namespace NpcAgent
                 }
             }
 
-            // 紧张/害怕：轻微抖动（表现层，不影响状态）
+            // 紧张/害怕：抖动（表现层，不影响状态）
             if (shakeTime > 0f)
             {
                 shakeTime -= Time.deltaTime;
-                transform.localPosition += new Vector3(Mathf.Sin(Time.time * 40f) * 0.01f, 0f, 0f);
+                float fade = Mathf.Clamp01(shakeTime / 0.4f);   // 末尾 0.4s 收幅度，别"啪"地停住
+                float amp = shakeAmplitude * fade;
+                shakeOffset = new Vector3(
+                    Mathf.Sin(Time.time * shakeFrequency) * amp,
+                    0f,
+                    Mathf.Cos(Time.time * shakeFrequency * 0.7f) * amp * 0.35f);
+                transform.localPosition += shakeOffset;
             }
 
             if (bubbleRoot != null && bubbleRoot.activeSelf && Camera.main != null)
@@ -89,7 +110,7 @@ namespace NpcAgent
                 case "tense": color = new Color(1f, 0.92f, 0.016f); shakeTime = 1.5f; break;
                 case "sad": color = new Color(0.45f, 0.55f, 0.95f); break;
                 case "fearful": color = new Color(0.7f, 0.4f, 0.9f); shakeTime = 2f; break;
-                default: color = Color.white; break;
+                default: color = neutralColor; break;   // neutral = 灰盒本色，不是白
             }
             if (bodyRenderer != null) bodyRenderer.material.color = color;
         }

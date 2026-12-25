@@ -76,15 +76,19 @@ namespace NpcAgent.EditorTools
             Check("玩家 ↔ NPC 双向引用", npc.player != null && npc.player.npc == npc);
             Check("玩家 ↔ UI 引用", npc.player != null && npc.player.dialogueUI == ui);
 
-            // Edit 模式下 MonoBehaviour.Awake 不会执行，NpcController.bodyRenderer 仍是 null，
-            // ApplyEmotion 会因为空引用保护直接跳过——颜色断言就永远读到初始材质。
-            // 这里手动注入一次，等价于运行时 Awake 的那一句 GetComponent<Renderer>()。
+            // Edit 模式下 MonoBehaviour.Awake 不会执行，NpcController.bodyRenderer 仍是 null、
+            // neutralColor 也还没取到灰盒本色。这里用反射真跑一遍 Awake（等价运行时首帧），
+            // 顺带验证「进 Play 不会把孙悟空刷成白」这条 2026-12-25 人眼联调发现的缺陷已修。
+            Color greyboxColor = renderer.material.color;
+            bool bubbleWasActive = npc.bubbleRoot != null && npc.bubbleRoot.activeSelf;
+            Debug.Log($"[VERIFY] 灰盒本色 = {greyboxColor.r:0.00},{greyboxColor.g:0.00},{greyboxColor.b:0.00}");
+            var awake = typeof(NpcController).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (awake != null) awake.Invoke(npc, null);
             var bodyField = typeof(NpcController).GetField("bodyRenderer", BindingFlags.NonPublic | BindingFlags.Instance);
-            if (bodyField != null && bodyField.GetValue(npc) == null)
-            {
-                bodyField.SetValue(npc, renderer);
-                Debug.Log("[VERIFY] Edit 模式下 Awake 未执行，已手动注入 bodyRenderer（等价运行时行为）");
-            }
+            Check("Awake 已把 bodyRenderer 取到（运行时首帧等价）", bodyField != null && bodyField.GetValue(npc) != null);
+            ExpectColor("Awake 后 neutral 保持灰盒本色（不再刷白）", renderer, greyboxColor);
+            Check($"抖动幅度 ≥ 0.05m（实测 {npc.shakeAmplitude:0.00}m，0.01m 在 11m 视距下不到 1px）",
+                  npc.shakeAmplitude >= 0.05f);
 
             // Edit 模式不能起协程：先把 bubbleRoot 摘掉（ShowBubble 遇到 null 只写文字，不 StartCoroutine），
             // 验完再装回去。
@@ -116,6 +120,7 @@ namespace NpcAgent.EditorTools
                   npc.bubbleText.text != null && npc.bubbleText.text.Contains("你得到：蟠桃核"));
 
             npc.bubbleRoot = realBubbleRoot;   // 还原场景引用，避免污染打开的场景
+            if (realBubbleRoot != null) realBubbleRoot.SetActive(bubbleWasActive);   // Awake 里关过，还原激活态
             Report();
         }
 

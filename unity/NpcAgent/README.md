@@ -84,7 +84,7 @@
   -logFile 'D:\python\npc-agent\unity_verify.log'
 ```
 
-编辑器里也可以点菜单 **NPC Agent → ③ 自检：情绪与表现映射**。23 项断言，退出码 0 = 全通过、2 = 有不通过；断言范围是情绪→材质色、`tense` 抖动计时、`attack` 进追击、`give_item` 追加道具文案、气泡台词与载荷逐字相等、10 个引用字段非空、双向引用非空。
+编辑器里也可以点菜单 **NPC Agent → ③ 自检：情绪与表现映射**。**26 项**断言，退出码 0 = 全通过、2 = 有不通过；断言范围是情绪→材质色、`tense` 抖动计时、`attack` 进追击、`give_item` 追加道具文案、气泡台词与载荷逐字相等、10 个引用字段非空、双向引用非空，以及 2026-12-25 新增的 3 项（反射真跑一次 `Awake`、`neutral` 保持灰盒本色不刷白、`shakeAmplitude ≥ 0.05m`）。
 
 载荷 `unity_verify_payloads/payload_{tense,happy,angry}.json` 是后端真实 `/chat` 响应的原样导出；缺文件时会回落到内置构造值（映射仍可验，但不代表真实 JSON 能过 `JsonUtility`），日志里会告警。
 
@@ -103,7 +103,7 @@
 - **中文字体**：生成脚本优先用系统「微软雅黑」，取不到才退回内置 `LegacyRuntime.ttf`；若中文仍显示方块，手动给 Text 换成系统字体。
 - **场景显示 "No cameras rendering"**：说明 Main Camera 被删了，重跑「① 生成灰盒场景」。
 - **点按钮没反应**：多半是 EventSystem 丢了，同上重跑。
-- **`GreyboxVerify` 在 Edit 模式下要手工注入 `bodyRenderer`**：`MonoBehaviour.Awake` 只在 Play 时执行，批处理打开场景拿到的 `bodyRenderer` 是 null，`ApplyEmotion` 会因空引用保护直接跳过、颜色断言全部读到初始材质。脚本里已用反射注入一次（等价 Awake 那一句 `GetComponent<Renderer>()`），运行时无此问题——自己写类似的 EditMode 断言时记得同样处理。
+- **`GreyboxVerify` 在 Edit 模式下要手工跑一次 `Awake`**：`MonoBehaviour.Awake` 只在 Play 时执行，批处理打开场景拿到的 `bodyRenderer` 是 null、`neutralColor` 也还是白，颜色断言会全部读到初始材质。脚本里已用反射 `Invoke("Awake")`（等价运行时首帧），运行时无此问题——自己写类似的 EditMode 断言时记得同样处理。
 - **团结编辑器的 Codely 助手会往 `Packages/manifest.json` 加两行**（`cn.tuanjie.ai.generators` 指向 `.codely-cli/`、`cn.tuanjie.codely.bridge`）。这两样都进了 `.gitignore`，**别提交**——`file:` 路径在本机之外不存在，别人 clone 后包管理器直接报错。开过编辑器 `git status` 会脏，`git checkout -- unity/NpcAgent/Packages/` 即可。
 - **弱显卡跑不了 Game 视图**：`D3D11: Failed to create RenderTexture ... 0x8007000E`（`E_OUTOFMEMORY`）是显存申请失败，不是工程问题。要么换独显机器，要么把 Game 视图降到 640×360 / 关抗锯齿试，要么直接走上面的代码级自检。
 - **世界空间气泡的朝向写错会整块不可见**：`NpcController.Update` 原先用 `LookRotation(气泡 − 相机)`，forward 指向"从相机射出去"的方向，画布正面朝外、被背面剔除，气泡在 Play 里完全看不到（而 `GreyboxVerify` 只比对文本字段，照样 PASS）。现在改成 `bubbleRoot.rotation = Camera.main.transform.rotation`；用 `LookRotation(相机 − 气泡)` 也能显示但 local X 会翻向、文字镜像。
