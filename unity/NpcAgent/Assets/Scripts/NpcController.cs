@@ -70,9 +70,10 @@ namespace NpcAgent
 
             if (bubbleRoot != null && bubbleRoot.activeSelf && Camera.main != null)
             {
-                // 气泡始终面向相机
-                bubbleRoot.transform.rotation = Quaternion.LookRotation(
-                    bubbleRoot.transform.position - Camera.main.transform.position);
+                // 气泡始终面向相机：直接用相机的旋转（billboard）。
+                // 原先写 LookRotation(气泡-相机) 是背对相机，画布被背面剔除整块不可见；
+                // 改 LookRotation(相机-气泡) 会因 forward 带 +Y 让 local X 翻向，文字变镜像。
+                bubbleRoot.transform.rotation = Camera.main.transform.rotation;
             }
         }
 
